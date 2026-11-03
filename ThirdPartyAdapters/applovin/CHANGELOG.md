@@ -1,5 +1,9 @@
 ## AppLovin Android Mediation Adapter Changelog
 
+#### Next Version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 13.7.1.0 (In progress)
 
 #### Version 13.7.0.0
