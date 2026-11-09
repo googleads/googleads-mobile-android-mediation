@@ -1,5 +1,10 @@
 ## Bigo Android Mediation Adapter Changelog
 
+#### Next Version
+- Added waterfall support for banner, interstitial, rewarded, rewarded
+  interstitial, native, and app open ads.
+- Added error code `103` for waterfall banner requests with an unsupported size.
+
 #### Version 6.2.0.1
 - Destroy Bigo banner ad objects when the ad is closed.
 - Fixed 320x100 banner requests to load Bigo's 320x100 banner size instead of 320x90.
