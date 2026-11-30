@@ -1,5 +1,8 @@
 ## InMobi Android Mediation Adapter Changelog
 
+#### Next Version
+- Removed legacy consumer ProGuard rules from the adapter.
+
 #### Version 11.5.1.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Verified compatibility with InMobi Kotlin SDK version 11.5.1.
