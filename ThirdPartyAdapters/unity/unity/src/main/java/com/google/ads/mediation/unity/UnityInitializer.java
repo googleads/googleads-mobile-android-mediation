@@ -20,10 +20,9 @@ import android.content.Context;
 import androidx.annotation.VisibleForTesting;
 import com.google.ads.mediation.unity.UnityAdsAdapterUtils.ConsentResult;
 import com.google.android.gms.ads.MobileAds;
-import com.unity3d.ads.IUnityAdsInitializationListener;
+import com.unity3d.ads.InitializationConfiguration;
+import com.unity3d.ads.InitializationListener;
 import com.unity3d.ads.UnityAds;
-import com.unity3d.ads.metadata.MediationMetaData;
-import com.unity3d.ads.metadata.MetaData;
 
 /**
  * The {@link UnityInitializer} is used to initialize Unity ads
@@ -31,8 +30,6 @@ import com.unity3d.ads.metadata.MetaData;
 public class UnityInitializer {
 
   static final String ADMOB = "AdMob";
-
-  static final String KEY_ADAPTER_VERSION = "adapter_version";
 
   /**
    * UnityInitializer instance.
@@ -64,47 +61,35 @@ public class UnityInitializer {
 
   /**
    * Initializes {@link UnityAds}. In the case of multiple initialize calls UnityAds will call the
-   * appropriate functions provided in the IUnityAdsInitializationListener after initialization is
-   * complete.
+   * provided {@link InitializationListener} after initialization is complete.
    *
    * @param context                The context.
    * @param gameId                 Unity Ads Game ID.
    * @param initializationListener Unity Ads Initialization listener.
    */
-  public void initializeUnityAds(Context context, String gameId, IUnityAdsInitializationListener
-      initializationListener) {
-    UnityAdsAdapterUtils.setUnityAdsPrivacy(
-        MobileAds.getRequestConfiguration(), unityAdsWrapper.getMetaData(context));
+  public void initializeUnityAds(
+      Context context, String gameId, InitializationListener initializationListener) {
+    UnityAdsAdapterUtils.setUnityAdsPrivacy(MobileAds.getRequestConfiguration());
 
     if (unityAdsWrapper.isInitialized()) {
       // Unity Ads is already initialized.
-      initializationListener.onInitializationComplete();
+      initializationListener.onInitializationComplete(null);
       return;
     }
 
     ConsentResult consentResult =
         UnityAdsAdapterUtils.hasACConsent(context, AD_TECHNOLOGY_PROVIDER_ID);
     if (consentResult == ConsentResult.TRUE) {
-      MetaData privacyMetaData = unityAdsWrapper.getMetaData(context);
-      privacyMetaData.set("gdpr.consent", true);
-      privacyMetaData.commit();
+      unityAdsWrapper.setUserConsent(true);
     } else if (consentResult == ConsentResult.FALSE) {
-      MetaData privacyMetaData = unityAdsWrapper.getMetaData(context);
-      privacyMetaData.set("gdpr.consent", false);
-      privacyMetaData.commit();
+      unityAdsWrapper.setUserConsent(false);
     }
 
-    // Set mediation meta data before initializing.
-    setMediationMetaData(context);
-
-    unityAdsWrapper.initialize(context, gameId, initializationListener);
-  }
-
-  void setMediationMetaData(Context context) {
-    MediationMetaData mediationMetaData = unityAdsWrapper.getMediationMetaData(context);
-    mediationMetaData.setName(ADMOB);
-    mediationMetaData.setVersion(MobileAds.getVersion().toString());
-    mediationMetaData.set(KEY_ADAPTER_VERSION, BuildConfig.ADAPTER_VERSION);
-    mediationMetaData.commit();
-  }
-}
+    InitializationConfiguration configuration =
+        new InitializationConfiguration.Builder(gameId)
+            .withContext(context)
+            .withTestMode(UnityMediationAdapter.isTestMode())
+            .withMediationInfo(UnityAdsAdapterUtils.createMediationInfo())
+            .build();
+    unityAdsWrapper.initialize(configuration, initializationListener);
+  }}

@@ -2,6 +2,14 @@
 
 #### Next Version
 - Maps `AgeRestrictedTreatment` to Unity Ads SDK privacy settings.
+- Updated the adapter to use only the current Unity Ads public APIs (`InitializationConfiguration`,
+  `InterstitialAd`, `RewardedAd`, `BannerAd`, `TokenConfiguration`, `UnityAdsError`). The adapter no
+  longer uses the deprecated `IUnityAds*Listener`, `UnityAds.load()`/`show()`, `MetaData`,
+  `MediationMetaData` or `BannerView` APIs.
+- Unity Ads error codes are now derived from `UnityAdsError.getCode()`.
+- Mediation info (AdMob, Google Mobile Ads SDK version and adapter version) is now passed via
+  `MediationInfo`, and privacy signals via `UnityAds.setUserConsent()` and
+  `UnityAds.setNonBehavioral()`.
 
 #### Version 4.22.0.0 (In progress)
 - Added `UnityMediationAdapter.setTestMode()` and `UnityMediationAdapter.isTestMode()` to allow enabling test mode on the Unity Ads SDK.

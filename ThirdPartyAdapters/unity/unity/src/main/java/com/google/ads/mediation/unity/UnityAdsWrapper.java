@@ -1,34 +1,24 @@
 package com.google.ads.mediation.unity;
 
-import android.content.Context;
-import androidx.annotation.NonNull;
-import com.unity3d.ads.IUnityAdsInitializationListener;
 import com.unity3d.ads.IUnityAdsTokenListener;
+import com.unity3d.ads.InitializationConfiguration;
+import com.unity3d.ads.InitializationListener;
 import com.unity3d.ads.TokenConfiguration;
 import com.unity3d.ads.UnityAds;
-import com.unity3d.ads.metadata.MediationMetaData;
-import com.unity3d.ads.metadata.MetaData;
 
 /** Wrapper class for {@link UnityAds} */
 class UnityAdsWrapper {
-  public void initialize(Context context, String gameId, IUnityAdsInitializationListener listener) {
-    UnityAds.initialize(context, gameId, UnityMediationAdapter.isTestMode(), listener);
+  public void initialize(
+      InitializationConfiguration configuration, InitializationListener listener) {
+    UnityAds.initialize(configuration, listener);
   }
 
   public boolean isInitialized() {
     return UnityAds.isInitialized();
   }
 
-  public MetaData getMetaData(@NonNull Context context) {
-    return new MetaData(context);
-  }
-
-  public MediationMetaData getMediationMetaData(Context context) {
-    return new MediationMetaData(context);
-  }
-
-  public void getToken(IUnityAdsTokenListener tokenListener) {
-    UnityAds.getToken(tokenListener);
+  public void setUserConsent(boolean userConsent) {
+    UnityAds.setUserConsent(userConsent);
   }
 
   public void getToken(

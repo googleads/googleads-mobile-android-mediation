@@ -1,12 +1,13 @@
 package com.google.ads.mediation.unity
 
 import android.app.Activity
+import android.view.View
 import androidx.core.os.bundleOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeMediationBannerAdCallback
 import com.google.ads.mediation.adaptertestkit.assertThat
-import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
+import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getBannerErrorCode
 import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdSize
@@ -14,11 +15,8 @@ import com.google.android.gms.ads.mediation.MediationBannerAd
 import com.google.android.gms.ads.mediation.MediationBannerAdCallback
 import com.google.android.gms.ads.mediation.MediationBannerAdConfiguration
 import com.google.common.truth.Truth.assertThat
-import com.unity3d.ads.IUnityAdsInitializationListener
-import com.unity3d.services.banners.BannerErrorCode
-import com.unity3d.services.banners.BannerErrorInfo
-import com.unity3d.services.banners.BannerView
-import com.unity3d.services.banners.UnityBannerSize
+import com.unity3d.ads.BannerAd
+import com.unity3d.ads.InitializationListener
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,16 +33,15 @@ import org.robolectric.Robolectric
 class UnityMediationBannerAdTest {
   // Subject of tests
   private lateinit var unityMediationBannerAd: UnityMediationBannerAd
-  private lateinit var bannerView: BannerView
 
   private val activity: Activity = Robolectric.buildActivity(Activity::class.java).get()
+  private val bannerView = View(activity)
+  private val bannerAd: BannerAd = mock { on { view } doReturn bannerView }
   private val bannerAdConfiguration: MediationBannerAdConfiguration = mock()
   private val bannerAdCallback = FakeMediationBannerAdCallback()
   private val bannerAdLoadCallback =
     FakeMediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback>(bannerAdCallback)
   private val adSize: AdSize = AdSize.BANNER
-  private val unityBannerViewFactory: UnityBannerViewFactory = mock()
-  private val unityBannerViewWrapper: UnityBannerViewWrapper = mock()
   private val unityAdsLoader: UnityAdsLoader = mock()
   private val unityInitializer: UnityInitializer = spy(UnityInitializer.getInstance())
   private val mediationUtils: MediationUtilsWrapper = mock()
@@ -53,31 +50,22 @@ class UnityMediationBannerAdTest {
   fun setUp() {
     whenever(mediationUtils.findClosestSize(eq(activity), eq(AdSize.BANNER), any())) doReturn
       AdSize.BANNER
-    val unityBannerSize: UnityBannerSize? =
-      UnityAdsAdapterUtils.getUnityBannerSize(activity, adSize, /* isRtb= */ false, mediationUtils)
-    bannerView = BannerView(activity, TEST_PLACEMENT_ID, unityBannerSize)
     unityMediationBannerAd =
-      UnityMediationBannerAd(
-        bannerAdLoadCallback,
-        unityInitializer,
-        unityBannerViewFactory,
-        unityAdsLoader,
-      )
-    doReturn(unityBannerViewWrapper)
-      .whenever(unityBannerViewFactory)
-      .createBannerView(any(), any(), any())
+      UnityMediationBannerAd(bannerAdLoadCallback, unityInitializer, unityAdsLoader)
   }
 
   @Test
-  fun getView_returnsBannerView() {
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn mock()
-    whenever(unityBannerViewWrapper.bannerView) doReturn bannerView
+  fun getView_returnsBannerAdView() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
+    whenever(unityAdsLoader.loadBannerAd(any(), any())) doAnswer
+      {
+        unityMediationBannerAd.onAdLoaded(bannerAd, null)
+      }
     whenever(bannerAdConfiguration.serverParameters) doReturn
       bundleOf(
         UnityMediationAdapter.KEY_PLACEMENT_ID to TEST_PLACEMENT_ID,
@@ -93,57 +81,58 @@ class UnityMediationBannerAdTest {
   }
 
   @Test
-  fun onBannerLoaded_invokesOnSuccess() {
-    unityMediationBannerAd.onBannerLoaded(bannerView)
+  fun onAdLoaded_withAd_invokesOnSuccess() {
+    unityMediationBannerAd.onAdLoaded(bannerAd, null)
 
     assertThat(bannerAdLoadCallback).hasSucceededWith(unityMediationBannerAd)
   }
 
   @Test
-  fun onBannerClick_invokesReportAdClicked() {
+  fun onClicked_invokesReportAdClickedAndOnAdOpened() {
     // Simulate a successful Banner load to instantiate bannerAdCallback
-    unityMediationBannerAd.onBannerLoaded(bannerView)
+    unityMediationBannerAd.onAdLoaded(bannerAd, null)
 
-    unityMediationBannerAd.onBannerClick(bannerView)
+    unityMediationBannerAd.onClicked(bannerAd)
 
     assertThat(bannerAdCallback.isClicked).isTrue()
     assertThat(bannerAdCallback.isOpened).isTrue()
   }
 
   @Test
-  fun onBannerFailedToLoad_invokesOnFailure() {
-    val bannerErrorInfo = BannerErrorInfo(ERROR_MESSAGE, BannerErrorCode.NO_FILL)
+  fun onAdLoaded_withError_invokesOnFailure() {
+    val unityAdsError = unityAdsError(UNITY_ERROR_CODE_NO_FILL, ERROR_MESSAGE)
 
-    unityMediationBannerAd.onBannerFailedToLoad(bannerView, bannerErrorInfo)
+    unityMediationBannerAd.onAdLoaded(null, unityAdsError)
 
-    val errorCode: Int = getMediationErrorCode(bannerErrorInfo)
-    val expectedAdError = AdError(errorCode, bannerErrorInfo.errorMessage, SDK_ERROR_DOMAIN)
+    val expectedAdError =
+      AdError(getBannerErrorCode(unityAdsError), ERROR_MESSAGE, SDK_ERROR_DOMAIN)
     assertThat(bannerAdLoadCallback).hasFailedWith(expectedAdError)
   }
 
   @Test
-  fun onBannerLeftApplication_invokesOnAdLeftApplication() {
+  fun onImpression_invokesReportAdImpression() {
     // Simulate a successful Banner load to instantiate bannerAdCallback
-    unityMediationBannerAd.onBannerLoaded(bannerView)
+    unityMediationBannerAd.onAdLoaded(bannerAd, null)
 
-    unityMediationBannerAd.onBannerLeftApplication(bannerView)
+    unityMediationBannerAd.onImpression(bannerAd)
 
-    assertThat(bannerAdCallback.isLeftApplication).isTrue()
+    assertThat(bannerAdCallback.isImpressionReported).isTrue()
   }
 
   @Test
-  fun onBannerShown_invokesReportAdImpression() {
-    // Simulate a successful Banner load to instantiate bannerAdCallback
-    unityMediationBannerAd.onBannerLoaded(bannerView)
+  fun onFailedToShow_doesNotInvokeAnyCallbackMethod() {
+    unityMediationBannerAd.onAdLoaded(bannerAd, null)
 
-    unityMediationBannerAd.onBannerShown(bannerView)
+    unityMediationBannerAd.onFailedToShow(bannerAd, unityAdsError(52202, ERROR_MESSAGE))
 
-    assertThat(bannerAdCallback.isImpressionReported).isTrue()
+    assertThat(bannerAdCallback.isClicked).isFalse()
+    assertThat(bannerAdCallback.isImpressionReported).isFalse()
   }
 
   companion object {
     private const val TEST_PLACEMENT_ID = "test_placement_id"
     private const val TEST_GAME_ID = "test_game_id"
     private const val ERROR_MESSAGE = "test_error_message"
+    private const val UNITY_ERROR_CODE_NO_FILL = 52100
   }
 }
