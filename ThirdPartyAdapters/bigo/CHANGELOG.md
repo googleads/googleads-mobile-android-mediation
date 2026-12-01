@@ -2,7 +2,7 @@
 
 #### Next Version
 - Added waterfall support for banner, interstitial, rewarded, rewarded
-  interstitial, and native ads.
+  interstitial, native, and app open ads.
 - Added error code `103` for waterfall banner requests with an unsupported size.
 
 #### Version 6.2.0.1

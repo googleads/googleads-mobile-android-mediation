@@ -295,13 +295,29 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     }
   }
 
+  override fun loadAppOpenAd(
+    mediationAppOpenAdConfiguration: MediationAppOpenAdConfiguration,
+    callback: MediationAdLoadCallback<MediationAppOpenAd, MediationAppOpenAdCallback>,
+  ) {
+    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback, isRtb = false).onSuccess {
+      ad ->
+      appOpenAd = ad
+      BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+        mediationAppOpenAdConfiguration.context,
+        mediationAppOpenAdConfiguration.serverParameters,
+        onReady = { ad.loadAd(versionString) },
+        onFailure = callback::onFailure,
+      )
+    }
+  }
+
   override fun loadRtbAppOpenAd(
     mediationAppOpenAdConfiguration: MediationAppOpenAdConfiguration,
     callback: MediationAdLoadCallback<MediationAppOpenAd, MediationAppOpenAdCallback>,
   ) {
-    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback).onSuccess {
+    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback, isRtb = true).onSuccess {
       appOpenAd = it
-      appOpenAd.loadAd(versionString)
+      it.loadAd(versionString)
     }
   }
 
