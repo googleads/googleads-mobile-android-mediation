@@ -1,5 +1,7 @@
 ## PubMatic Android Mediation Adapter Changelog
 
+#### Version 5.6.0.0 (In progress)
+
 #### Version 5.5.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Verified compatibility with Pubmatic SDK 5.5.0.
