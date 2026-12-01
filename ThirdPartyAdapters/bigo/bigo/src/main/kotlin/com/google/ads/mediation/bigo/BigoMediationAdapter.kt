@@ -188,14 +188,31 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
       }
   }
 
+  override fun loadInterstitialAd(
+    mediationInterstitialAdConfiguration: MediationInterstitialAdConfiguration,
+    callback: MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
+  ) {
+    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback, isRtb = false)
+      .onSuccess { ad ->
+        interstitialAd = ad
+        BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+          mediationInterstitialAdConfiguration.context,
+          mediationInterstitialAdConfiguration.serverParameters,
+          onReady = { ad.loadAd(versionString) },
+          onFailure = callback::onFailure,
+        )
+      }
+  }
+
   override fun loadRtbInterstitialAd(
     mediationInterstitialAdConfiguration: MediationInterstitialAdConfiguration,
     callback: MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
   ) {
-    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback).onSuccess {
-      interstitialAd = it
-      interstitialAd.loadAd(versionString)
-    }
+    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback, isRtb = true)
+      .onSuccess {
+        interstitialAd = it
+        it.loadAd(versionString)
+      }
   }
 
   override fun loadRtbRewardedAd(
