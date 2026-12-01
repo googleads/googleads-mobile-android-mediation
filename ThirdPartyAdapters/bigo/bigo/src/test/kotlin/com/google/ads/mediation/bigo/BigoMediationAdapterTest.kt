@@ -516,6 +516,42 @@ class BigoMediationAdapterTest {
     assertThat(rewardedAdLoadCallback).hasFailedWith(expectedAdError)
   }
 
+  @Test
+  fun loadRewardedAd_withEmptySlotId_invokesOnFailure() {
+    val adConfiguration = createMediationRewardedAdConfiguration(context)
+    val expectedAdError =
+      AdError(ERROR_CODE_MISSING_SLOT_ID, ERROR_MSG_MISSING_SLOT_ID, ADAPTER_ERROR_DOMAIN)
+
+    adapter.loadRewardedAd(adConfiguration, rewardedAdLoadCallback)
+
+    assertThat(rewardedAdLoadCallback).hasFailedWith(expectedAdError)
+  }
+
+  @Test
+  fun loadRewardedAd_whenSdkNotInitialized_initializesThenLoadsAd() {
+    whenever(BigoAdSdk.isInitialized()) doReturn false
+    val mockAdLoader = mock<BigoRewardVideoAdLoaderWrapper>()
+    BigoFactory.delegate =
+      mock<SdkFactory> {
+        on { createRewardVideoAdRequest(eq(null), eq(TEST_SLOT_ID), eq(null)) } doReturn mock()
+        on { createRewardVideoAdLoader() } doReturn mockAdLoader
+      }
+    val adConfiguration =
+      createMediationRewardedAdConfiguration(
+        context,
+        serverParameters = bundleOf(SLOT_ID_KEY to TEST_SLOT_ID, APP_ID_KEY to TEST_APP_ID),
+      )
+    val initListenerCaptor = argumentCaptor<BigoAdSdk.InitListener>()
+
+    adapter.loadRewardedAd(adConfiguration, rewardedAdLoadCallback)
+
+    mockBigoSdk.verify { BigoAdSdk.initialize(eq(context), any(), initListenerCaptor.capture()) }
+    verify(mockAdLoader, never()).loadAd(any())
+    initListenerCaptor.firstValue.onInitialized()
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(mockAdLoader).loadAd(any())
+  }
+
   // endregion
 
   // region Rewarded Interstitial tests
@@ -528,6 +564,42 @@ class BigoMediationAdapterTest {
     adapter.loadRtbRewardedInterstitialAd(adConfiguration, rewardedInterstitialAdLoadCallback)
 
     assertThat(rewardedInterstitialAdLoadCallback).hasFailedWith(expectedAdError)
+  }
+
+  @Test
+  fun loadRewardedInterstitialAd_withEmptySlotId_invokesOnFailure() {
+    val adConfiguration = createMediationRewardedAdConfiguration(context)
+    val expectedAdError =
+      AdError(ERROR_CODE_MISSING_SLOT_ID, ERROR_MSG_MISSING_SLOT_ID, ADAPTER_ERROR_DOMAIN)
+
+    adapter.loadRewardedInterstitialAd(adConfiguration, rewardedInterstitialAdLoadCallback)
+
+    assertThat(rewardedInterstitialAdLoadCallback).hasFailedWith(expectedAdError)
+  }
+
+  @Test
+  fun loadRewardedInterstitialAd_whenSdkNotInitialized_initializesThenLoadsAd() {
+    whenever(BigoAdSdk.isInitialized()) doReturn false
+    val mockAdLoader = mock<BigoRewardVideoAdLoaderWrapper>()
+    BigoFactory.delegate =
+      mock<SdkFactory> {
+        on { createRewardVideoAdRequest(eq(null), eq(TEST_SLOT_ID), eq(null)) } doReturn mock()
+        on { createRewardVideoAdLoader() } doReturn mockAdLoader
+      }
+    val adConfiguration =
+      createMediationRewardedAdConfiguration(
+        context,
+        serverParameters = bundleOf(SLOT_ID_KEY to TEST_SLOT_ID, APP_ID_KEY to TEST_APP_ID),
+      )
+    val initListenerCaptor = argumentCaptor<BigoAdSdk.InitListener>()
+
+    adapter.loadRewardedInterstitialAd(adConfiguration, rewardedInterstitialAdLoadCallback)
+
+    mockBigoSdk.verify { BigoAdSdk.initialize(eq(context), any(), initListenerCaptor.capture()) }
+    verify(mockAdLoader, never()).loadAd(any())
+    initListenerCaptor.firstValue.onInitialized()
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(mockAdLoader).loadAd(any())
   }
 
   // endregion
