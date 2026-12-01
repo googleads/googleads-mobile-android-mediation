@@ -1,5 +1,9 @@
 ## Verve Android Mediation Adapter Changelog
 
+#### Next Version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 3.10.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Verified compatibility with Verve HyBid SDK version 3.10.0.
