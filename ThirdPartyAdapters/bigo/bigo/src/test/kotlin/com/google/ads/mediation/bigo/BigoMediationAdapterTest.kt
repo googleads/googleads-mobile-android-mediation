@@ -630,6 +630,42 @@ class BigoMediationAdapterTest {
     assertThat(nativeAdLoadCallback).hasFailedWith(expectedAdError)
   }
 
+  @Test
+  fun loadNativeAdMapper_withEmptySlotId_invokesOnFailure() {
+    val adConfiguration = createMediationNativeAdConfiguration(context)
+    val expectedAdError =
+      AdError(ERROR_CODE_MISSING_SLOT_ID, ERROR_MSG_MISSING_SLOT_ID, ADAPTER_ERROR_DOMAIN)
+
+    adapter.loadNativeAdMapper(adConfiguration, nativeAdLoadCallback)
+
+    assertThat(nativeAdLoadCallback).hasFailedWith(expectedAdError)
+  }
+
+  @Test
+  fun loadNativeAdMapper_whenSdkNotInitialized_initializesThenLoadsAd() {
+    whenever(BigoAdSdk.isInitialized()) doReturn false
+    val mockAdLoader = mock<BigoNativeAdLoaderWrapper>()
+    BigoFactory.delegate =
+      mock<SdkFactory> {
+        on { createNativeAdRequest(eq(null), eq(TEST_SLOT_ID), eq(null)) } doReturn mock()
+        on { createNativeAdLoader() } doReturn mockAdLoader
+      }
+    val adConfiguration =
+      createMediationNativeAdConfiguration(
+        context,
+        serverParameters = bundleOf(SLOT_ID_KEY to TEST_SLOT_ID, APP_ID_KEY to TEST_APP_ID),
+      )
+    val initListenerCaptor = argumentCaptor<BigoAdSdk.InitListener>()
+
+    adapter.loadNativeAdMapper(adConfiguration, nativeAdLoadCallback)
+
+    mockBigoSdk.verify { BigoAdSdk.initialize(eq(context), any(), initListenerCaptor.capture()) }
+    verify(mockAdLoader, never()).loadAd(any())
+    initListenerCaptor.firstValue.onInitialized()
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(mockAdLoader).loadAd(any())
+  }
+
   // endregion
 
   private companion object {
