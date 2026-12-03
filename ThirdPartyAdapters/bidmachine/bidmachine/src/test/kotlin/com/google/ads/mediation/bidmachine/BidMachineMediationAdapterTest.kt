@@ -1,4 +1,4 @@
-// Copyright 2025 Google LLC
+// Copyright 2026 Google LLC
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -212,6 +212,7 @@ class BidMachineMediationAdapterTest {
     val mediationInfo = configurationCaptor.firstValue.mediationInfo
     assertThat(mediationInfo).isNotNull()
     assertThat(mediationInfo?.name).isEqualTo(MEDIATION_NAME)
+    assertThat(mediationInfo?.version).isEqualTo(MobileAds.getVersion().toString())
     assertThat(mediationInfo?.adapterVersion).isEqualTo(BuildConfig.ADAPTER_VERSION)
     assertThat(BidMachineMediationAdapter.bidMachineInstance).isSameInstanceAs(mockBidMachineInstance)
     assertThat(initializationCompleteCallback).hasSucceeded()

@@ -1,4 +1,4 @@
-// Copyright 2025 Google LLC
+// Copyright 2026 Google LLC
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -56,10 +56,7 @@ import io.bidmachine.model.Placement
  * BidMachine Adapter for GMA SDK used to initialize and load ads from the BidMachine SDK. This
  * class should not be used directly by publishers.
  */
-class BidMachineMediationAdapter
-@JvmOverloads
-constructor(private val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper()) :
-  RtbAdapter() {
+class BidMachineMediationAdapter : RtbAdapter() {
 
   lateinit var bannerAd: BidMachineBannerAd
   private lateinit var interstitialAd: BidMachineInterstitialAd
@@ -132,12 +129,6 @@ constructor(private val mediationUtils: MediationUtilsWrapper = MediationUtilsWr
     }
 
     val sourceIdForInit = sourceIds[0]
-    if (sourceIdForInit.isEmpty()) {
-      val adError =
-        AdError(ERROR_CODE_MISSING_SOURCE_ID, ERROR_MSG_MISSING_SOURCE_ID, ADAPTER_ERROR_DOMAIN)
-      initializationCompleteCallback.onInitializationFailed(adError)
-      return
-    }
     if (sourceIds.size > 1) {
       val message =
         "Multiple $SOURCE_ID_KEY entries found: ${sourceIds}. Using '${sourceIdForInit}' to initialize the BidMachine SDK"
@@ -147,15 +138,10 @@ constructor(private val mediationUtils: MediationUtilsWrapper = MediationUtilsWr
     configureBidMachinePrivacy()
 
     val mediationInfo =
-      MediationInfo(MEDIATION_NAME, getGmaSdkVersion(), BuildConfig.ADAPTER_VERSION)
+      MediationInfo(MEDIATION_NAME, MobileAds.getVersion().toString(), BuildConfig.ADAPTER_VERSION)
     bidMachineInstance =
       BidMachine.initialize(context, sourceIdForInit, BidMachineConfiguration(mediationInfo))
     initializationCompleteCallback.onInitializationSucceeded()
-  }
-
-  private fun getGmaSdkVersion(): String {
-    val versionInfo = MobileAds.getVersion()
-    return "${versionInfo.majorVersion}.${versionInfo.minorVersion}.${versionInfo.microVersion}"
   }
 
   override fun collectSignals(signalData: RtbSignalData, callback: SignalCallbacks) {
