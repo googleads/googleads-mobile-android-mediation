@@ -27,6 +27,7 @@ import com.fyber.inneractive.sdk.external.InneractiveErrorCode
 import com.fyber.inneractive.sdk.external.InneractiveUnitController
 import com.fyber.inneractive.sdk.external.MediaView
 import com.fyber.inneractive.sdk.external.NativeAdContent
+import com.fyber.inneractive.sdk.external.NativeAdView
 import com.fyber.inneractive.sdk.external.NativeAdUnitController
 import com.fyber.inneractive.sdk.external.NativeAdVideoContentController
 import com.fyber.inneractive.sdk.external.VideoContentListener
@@ -350,6 +351,10 @@ class DTExchangeNativeAdMapperTest {
       val iconView = View(context)
       val starRatingView = View(context)
       val unmappedView = View(context)
+      // The asset views are the container's children: they are moved into the NativeAdView
+      listOf(ctaView, headlineView, bodyView, iconView, starRatingView, unmappedView).forEach {
+        containerView.addView(it)
+      }
       val clickableAssetViews =
         mapOf(
           NativeAdAssetNames.ASSET_CALL_TO_ACTION to ctaView,
@@ -370,13 +375,73 @@ class DTExchangeNativeAdMapperTest {
       assertThat(iconView.tag).isEqualTo(NativeAdContent.ViewTag.AD_ICON)
       assertThat(starRatingView.tag).isEqualTo(NativeAdContent.ViewTag.RATING)
       assertThat(unmappedView.tag).isEqualTo(NativeAdContent.ViewTag.OTHER)
+      val nativeAdViewCaptor = argumentCaptor<NativeAdView>()
       verify(mockContentWithMediaView)
         .registerViewsForInteraction(
-          eq(containerView),
+          nativeAdViewCaptor.capture(),
           eq(mockMediaView),
           isNull(),
           eq(clickableAssetViews.values),
         )
+      // The container's children are wrapped in a NativeAdView
+      val nativeAdView = nativeAdViewCaptor.firstValue
+      assertThat(containerView.childCount).isEqualTo(1)
+      assertThat(containerView.getChildAt(0)).isSameInstanceAs(nativeAdView)
+      assertThat(ctaView.parent).isSameInstanceAs(nativeAdView)
+      assertThat(nativeAdView.containsView(unmappedView)).isTrue()
+    }
+  }
+
+  @Test
+  fun trackViews_wrapsInANativeAdViewWhichAsksForTheSizeTheMovedChildrenAskedFor() {
+    val content =
+      mock<NativeAdContent> { on { appIcon } doReturn Uri.parse("https://www.TestURL.com") }
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mock<InneractiveAdViewUnitController>()
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), content)
+      // AdMob's container: it keeps its match_parent overlay (it refuses to remove it)
+      val overlay = View(context)
+      val containerView =
+        object : FrameLayout(context) {
+          override fun removeView(view: View) {
+            if (view !== overlay) {
+              super.removeView(view)
+            }
+          }
+        }
+      containerView.addView(
+        overlay,
+        FrameLayout.LayoutParams(
+          android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+          android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+        ),
+      )
+      // The publisher's layout: a match_parent wide, wrap_content high child (a ConstraintLayout)
+      containerView.addView(
+        View(context),
+        FrameLayout.LayoutParams(
+          android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+          android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+        ),
+      )
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      assertThat(overlay.parent).isSameInstanceAs(containerView)
+      val wrapper = containerView.getChildAt(containerView.childCount - 1)
+      assertThat(wrapper).isInstanceOf(NativeAdView::class.java)
+      assertThat(wrapper.layoutParams.width).isEqualTo(android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+      assertThat(wrapper.layoutParams.height).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
   }
 
