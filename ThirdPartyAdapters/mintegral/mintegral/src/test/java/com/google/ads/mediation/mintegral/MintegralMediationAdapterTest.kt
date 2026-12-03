@@ -444,7 +444,7 @@ class MintegralMediationAdapterTest {
       verify(mockMBridgeSdk).init(any(), eq(context), initStatusCaptor.capture())
       initStatusCaptor.firstValue.onInitFail("SDK init failed")
       val expectedError =
-        MintegralConstants.createSdkError(
+        MintegralConstants.createAdapterError(
           MintegralConstants.ERROR_CODE_SDK_INIT_FAILED,
           "SDK init failed",
         )

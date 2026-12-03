@@ -18,7 +18,7 @@ import static com.google.ads.mediation.mintegral.MintegralConstants.ERROR_CODE_A
 import static com.google.ads.mediation.mintegral.MintegralConstants.ERROR_DOMAIN;
 import static com.google.ads.mediation.mintegral.MintegralConstants.ERROR_INVALID_SERVER_PARAMETERS;
 import static com.google.ads.mediation.mintegral.MintegralConstants.ERROR_MSG_AD_ALREADY_LOADED;
-import static com.google.ads.mediation.mintegral.MintegralConstants.createSdkError;
+import static com.google.ads.mediation.mintegral.MintegralConstants.createAdapterError;
 import static com.google.ads.mediation.mintegral.MintegralUtils.getMintegralSlotIdentifiers;
 
 import android.content.Context;
@@ -265,7 +265,8 @@ public class MintegralMediationAdapter extends RtbAdapter {
                   @Override
                   public void onInitFail(String errorMessage) {
                     AdError initError =
-                        createSdkError(MintegralConstants.ERROR_CODE_SDK_INIT_FAILED, errorMessage);
+                        createAdapterError(
+                            MintegralConstants.ERROR_CODE_SDK_INIT_FAILED, errorMessage);
                     initializationCompleteCallback.onInitializationFailed(initError);
                     Log.w(TAG, initError.toString());
                   }
