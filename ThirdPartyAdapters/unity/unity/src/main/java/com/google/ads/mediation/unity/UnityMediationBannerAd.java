@@ -15,8 +15,8 @@
 package com.google.ads.mediation.unity;
 
 import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createAdError;
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.getBannerErrorCode;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_MISSING_PARAMETERS;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.KEY_WATERMARK;
@@ -35,20 +35,21 @@ import com.google.android.gms.ads.mediation.MediationAdLoadCallback;
 import com.google.android.gms.ads.mediation.MediationBannerAd;
 import com.google.android.gms.ads.mediation.MediationBannerAdCallback;
 import com.google.android.gms.ads.mediation.MediationBannerAdConfiguration;
-import com.unity3d.ads.IUnityAdsInitializationListener;
-import com.unity3d.ads.UnityAds;
-import com.unity3d.ads.UnityAdsLoadOptions;
-import com.unity3d.services.banners.BannerErrorInfo;
-import com.unity3d.services.banners.BannerView;
-import com.unity3d.services.banners.UnityBannerSize;
-import java.util.UUID;
+import com.unity3d.ads.BannerAd;
+import com.unity3d.ads.BannerConfiguration;
+import com.unity3d.ads.BannerShowListener;
+import com.unity3d.ads.BannerSize;
+import com.unity3d.ads.LoadListener;
+import com.unity3d.ads.UnityAdsError;
+import java.util.Collections;
 
 /**
  * The {@link UnityMediationBannerAd} is used to load Unity Banner ads and mediate the callbacks
  * between Google Mobile Ads SDK and Unity Ads SDK.
  */
 @Keep
-public class UnityMediationBannerAd implements MediationBannerAd, BannerView.IListener {
+public class UnityMediationBannerAd
+    implements MediationBannerAd, LoadListener<BannerAd>, BannerShowListener {
 
   /** Placement ID for banner if requested. */
   private String bannerPlacementId;
@@ -65,10 +66,10 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
 
   private final UnityInitializer unityInitializer;
 
-  private final UnityBannerViewFactory unityBannerViewFactory;
-
-  @Nullable private UnityBannerViewWrapper unityBannerViewWrapper;
   private final UnityAdsLoader unityAdsLoader;
+
+  /** The loaded Unity Ads banner ad. */
+  @Nullable private BannerAd bannerAd;
 
   static final String ERROR_MSG_NO_MATCHING_AD_SIZE =
       "There is no matching Unity Ads ad size for Google ad size: ";
@@ -81,31 +82,39 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
           MediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback>
               bannerAdLoadCallback,
       @NonNull UnityInitializer unityInitializer,
-      @NonNull UnityBannerViewFactory unityBannerViewFactory,
       @NonNull UnityAdsLoader unityAdsLoader) {
     this.mediationBannerAdLoadCallback = bannerAdLoadCallback;
-    this.unityBannerViewFactory = unityBannerViewFactory;
     this.unityInitializer = unityInitializer;
     this.unityAdsLoader = unityAdsLoader;
   }
 
   @Override
-  public void onBannerLoaded(BannerView bannerView) {
+  public void onAdLoaded(@Nullable BannerAd unityAd, @Nullable UnityAdsError error) {
+    if (unityAd == null || error != null) {
+      AdError loadError =
+          error != null
+              ? createAdError(getBannerErrorCode(error), error.getMessage())
+              : new AdError(
+                  UnityMediationAdapter.ERROR_AD_NOT_READY,
+                  "Unity Ads returned no banner ad.",
+                  ADAPTER_ERROR_DOMAIN);
+      Log.w(UnityMediationAdapter.TAG, loadError.toString());
+      mediationBannerAdLoadCallback.onFailure(loadError);
+      return;
+    }
+
     String logMessage =
         String.format(
-            "Unity Ads finished loading banner ad for placement ID: %s",
-            bannerView.getPlacementId());
+            "Unity Ads finished loading banner ad for placement ID: %s", bannerPlacementId);
     Log.d(UnityMediationAdapter.TAG, logMessage);
+    bannerAd = unityAd;
     mediationBannerAdCallback = mediationBannerAdLoadCallback.onSuccess(this);
-    // TODO(b/276467762): Find a place to call mediatinoBannerAdCallback.reportAdImpression(), if
-    // any.
   }
 
   @Override
-  public void onBannerClick(BannerView bannerView) {
+  public void onClicked(@NonNull BannerAd banner) {
     String logMessage =
-        String.format(
-            "Unity Ads banner ad was clicked for placement ID: %s", bannerView.getPlacementId());
+        String.format("Unity Ads banner ad was clicked for placement ID: %s", bannerPlacementId);
     Log.d(UnityMediationAdapter.TAG, logMessage);
 
     if (mediationBannerAdCallback == null) {
@@ -117,38 +126,23 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
   }
 
   @Override
-  public void onBannerFailedToLoad(BannerView bannerView, BannerErrorInfo bannerErrorInfo) {
-    int errorCode = getMediationErrorCode(bannerErrorInfo);
-    AdError loadError = createAdError(errorCode, bannerErrorInfo.errorMessage);
-    Log.w(UnityMediationAdapter.TAG, loadError.toString());
-    mediationBannerAdLoadCallback.onFailure(loadError);
-  }
-
-  @Override
-  public void onBannerLeftApplication(BannerView bannerView) {
+  public void onImpression(@NonNull BannerAd banner) {
     String logMessage =
-        String.format(
-            "Unity Ads banner ad left application for placement ID: %s",
-            bannerView.getPlacementId());
-    Log.d(UnityMediationAdapter.TAG, logMessage);
-
-    if (mediationBannerAdCallback == null) {
-      return;
-    }
-
-    mediationBannerAdCallback.onAdLeftApplication();
-  }
-
-  @Override
-  public void onBannerShown(BannerView bannerView) {
-    String logMessage =
-        String.format(
-            "Unity Ads banner ad was shown for placement ID: %s", bannerView.getPlacementId());
+        String.format("Unity Ads banner ad was shown for placement ID: %s", bannerPlacementId);
     Log.d(UnityMediationAdapter.TAG, logMessage);
 
     if (mediationBannerAdCallback != null) {
       mediationBannerAdCallback.reportAdImpression();
     }
+  }
+
+  @Override
+  public void onFailedToShow(@NonNull BannerAd banner, @NonNull UnityAdsError error) {
+    String logMessage =
+        String.format(
+            "Unity Ads banner ad failed to show for placement ID: %s with error: [%d] %s",
+            bannerPlacementId, error.getCode(), error.getMessage());
+    Log.w(UnityMediationAdapter.TAG, logMessage);
   }
 
   public void loadAd(
@@ -177,9 +171,9 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
     // It is RTB if adMarkup is not empty.
     boolean isRtb = !TextUtils.isEmpty(adMarkup);
 
-    final UnityBannerSize unityBannerSize =
+    final BannerSize bannerSize =
         UnityAdsAdapterUtils.getUnityBannerSize(context, adSize, isRtb, mediationUtils);
-    if (unityBannerSize == null) {
+    if (bannerSize == null) {
       String errorMessage = ERROR_MSG_NO_MATCHING_AD_SIZE + adSize;
       AdError adError =
           new AdError(
@@ -192,50 +186,48 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
     unityInitializer.initializeUnityAds(
         context,
         gameId,
-        new IUnityAdsInitializationListener() {
-          @Override
-          public void onInitializationComplete() {
-            String logMessage =
-                String.format(
-                    "Unity Ads is initialized for game ID '%s' "
-                        + "and can now load banner ad with placement ID: %s",
-                    gameId, bannerPlacementId);
-            Log.d(UnityMediationAdapter.TAG, logMessage);
-
-            if (unityBannerViewWrapper == null) {
-              unityBannerViewWrapper =
-                  unityBannerViewFactory.createBannerView(
-                      context, bannerPlacementId, unityBannerSize);
-            }
-
-            unityBannerViewWrapper.setListener(UnityMediationBannerAd.this);
-            String objectId = UUID.randomUUID().toString();
-            UnityAdsLoadOptions loadOptions =
-                unityAdsLoader.createUnityAdsLoadOptionsWithId(objectId);
-            loadOptions.set(KEY_WATERMARK, mediationBannerAdConfiguration.getWatermark());
-            if (adMarkup != null) {
-              loadOptions.setAdMarkup(adMarkup);
-            }
-            unityBannerViewWrapper.load(loadOptions);
-          }
-
-          @Override
-          public void onInitializationFailed(
-              UnityAds.UnityAdsInitializationError unityAdsInitializationError,
-              String errorMessage) {
+        unityAdsError -> {
+          if (unityAdsError != null) {
             String adErrorMessage =
-                String.format(ERROR_MSG_INITIALIZATION_FAILED_FOR_GAME_ID, gameId, errorMessage);
-            AdError adError = createSDKError(unityAdsInitializationError, adErrorMessage);
+                String.format(
+                    ERROR_MSG_INITIALIZATION_FAILED_FOR_GAME_ID,
+                    gameId,
+                    unityAdsError.getMessage());
+            AdError adError = createInitializationError(unityAdsError, adErrorMessage);
             Log.w(UnityMediationAdapter.TAG, adError.toString());
 
             mediationBannerAdLoadCallback.onFailure(adError);
+            return;
           }
+
+          String logMessage =
+              String.format(
+                  "Unity Ads is initialized for game ID '%s' "
+                      + "and can now load banner ad with placement ID: %s",
+                  gameId, bannerPlacementId);
+          Log.d(UnityMediationAdapter.TAG, logMessage);
+
+
+          BannerConfiguration.Builder bannerConfigurationBuilder =
+              new BannerConfiguration.Builder(
+                      bannerPlacementId, bannerSize, UnityMediationBannerAd.this)
+                  .withMediationInfo(UnityAdsAdapterUtils.createMediationInfo());
+          String watermark = mediationBannerAdConfiguration.getWatermark();
+          if (watermark != null) {
+            bannerConfigurationBuilder.withExtras(
+                Collections.singletonMap(KEY_WATERMARK, watermark));
+          }
+          if (adMarkup != null) {
+            bannerConfigurationBuilder.withAdMarkup(adMarkup);
+          }
+          unityAdsLoader.loadBannerAd(
+              bannerConfigurationBuilder.build(), UnityMediationBannerAd.this);
         });
   }
 
   @NonNull
   @Override
   public View getView() {
-    return unityBannerViewWrapper.getBannerView();
+    return bannerAd.getView();
   }
 }

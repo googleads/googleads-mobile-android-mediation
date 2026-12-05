@@ -10,12 +10,8 @@ import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.RequestConfiguration
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
-import com.unity3d.ads.UnityAds.UnityAdsInitializationError
-import com.unity3d.ads.UnityAds.UnityAdsLoadError
-import com.unity3d.ads.UnityAds.UnityAdsShowError
-import com.unity3d.ads.metadata.MetaData
-import com.unity3d.services.banners.BannerErrorCode
-import com.unity3d.services.banners.BannerErrorInfo
+import com.google.android.gms.ads.MobileAds
+import com.unity3d.ads.UnityAds
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,8 +19,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestParameterInjector
 
@@ -35,85 +29,125 @@ class UnityAdsAdapterUtilsTest {
   private val context = ApplicationProvider.getApplicationContext<Context>()
   private val sharedPreferences: SharedPreferences =
     PreferenceManager.getDefaultSharedPreferences(context)
-  private var bannerErrorInfo: BannerErrorInfo = mock()
   private val mediationUtils: MediationUtilsWrapper = mock()
 
   @Before
   fun setUp() {
     sharedPreferences.edit().clear().commit()
+    UnityAds.nonBehavioral = null
   }
 
-  enum class BannerErrorTestCase(val error: BannerErrorCode, val expectedErrorCode: Int) {
-    UNKNOWN(BannerErrorCode.UNKNOWN, 201),
-    NATIVE_ERROR(BannerErrorCode.NATIVE_ERROR, 202),
-    WEBVIEW_ERROR(BannerErrorCode.WEBVIEW_ERROR, 203),
-    NO_FILL(BannerErrorCode.NO_FILL, 204),
+  enum class BannerErrorTestCase(val unityErrorCode: Int, val expectedErrorCode: Int) {
+    NO_FILL(52100, 204),
+    NOT_INITIALIZED(52101, 202),
+    TIMEOUT(2, 202),
+    SHOW_INTERNAL(52202, 202),
+    UNSPECIFIED(0, 202),
   }
 
-  enum class InitializationErrorTestCase(
-    val error: UnityAdsInitializationError,
-    val expectedErrorCode: Int,
-  ) {
-    INTERNAL_ERROR(UnityAdsInitializationError.INTERNAL_ERROR, 301),
-    INVALID_ARGUMENT(UnityAdsInitializationError.INVALID_ARGUMENT, 302),
-    AD_BLOCKER_DETECTED(UnityAdsInitializationError.AD_BLOCKER_DETECTED, 303),
+  enum class InitializationErrorTestCase(val unityErrorCode: Int, val expectedErrorCode: Int) {
+    MISSING_CONTEXT(52007, 302),
+    TIMEOUT(2, 301),
+    UNKNOWN(52000, 301),
+    NOT_FOUND(52001, 301),
+    MISMATCHED_PLATFORM(52002, 301),
+    NETWORK(52005, 301),
+    UNSPECIFIED(0, 301),
   }
 
-  enum class LoadErrorTestCase(val error: UnityAdsLoadError, val expectedErrorCode: Int) {
-    INITIALIZE_FAILED(UnityAdsLoadError.INITIALIZE_FAILED, 401),
-    INTERNAL_ERROR(UnityAdsLoadError.INTERNAL_ERROR, 402),
-    INVALID_ARGUMENT(UnityAdsLoadError.INVALID_ARGUMENT, 403),
-    NO_FILL(UnityAdsLoadError.NO_FILL, 404),
-    TIMEOUT(UnityAdsLoadError.TIMEOUT, 405),
+  enum class LoadErrorTestCase(val unityErrorCode: Int, val expectedErrorCode: Int) {
+    NOT_INITIALIZED(52101, 401),
+    NO_FILL(52100, 404),
+    TIMEOUT(2, 405),
+    PLACEMENT_NOT_FOUND(52102, 402),
+    NETWORK(52105, 402),
+    ADVIEWER(52107, 402),
+    UNKNOWN(52000, 402),
+    UNSPECIFIED(0, 402),
   }
 
-  enum class ShowErrorTestCase(val error: UnityAdsShowError, val expectedErrorCode: Int) {
-    NOT_INITIALIZED(UnityAdsShowError.NOT_INITIALIZED, 501),
-    NOT_READY(UnityAdsShowError.NOT_READY, 502),
-    VIDEO_PLAYER_ERROR(UnityAdsShowError.VIDEO_PLAYER_ERROR, 503),
-    INVALID_ARGUMENT(UnityAdsShowError.INVALID_ARGUMENT, 504),
-    NO_CONNECTION(UnityAdsShowError.NO_CONNECTION, 505),
-    ALREADY_SHOWING(UnityAdsShowError.ALREADY_SHOWING, 506),
-    INTERNAL_ERROR(UnityAdsShowError.INTERNAL_ERROR, 507),
-    TIMEOUT(UnityAdsShowError.TIMEOUT, 508),
+  enum class ShowErrorTestCase(val unityErrorCode: Int, val expectedErrorCode: Int) {
+    ALREADY_SHOWN(52201, 506),
+    SHOW_INTERNAL(52202, 507),
+    TIMEOUT(2, 508),
+    EXPIRED(52200, 500),
+    UNSPECIFIED(0, 500),
   }
 
   @Test
-  fun getMediationErrorCode_withBannerErrorInfo_returnsCorrectValue(
-    @TestParameter testCase: BannerErrorTestCase
-  ) {
-    bannerErrorInfo.errorCode = testCase.error
-
-    val errorCode = UnityAdsAdapterUtils.getMediationErrorCode(bannerErrorInfo)
+  fun getBannerErrorCode_returnsCorrectValue(@TestParameter testCase: BannerErrorTestCase) {
+    val errorCode =
+      UnityAdsAdapterUtils.getBannerErrorCode(unityAdsError(testCase.unityErrorCode, ERROR_MESSAGE))
 
     assertThat(errorCode).isEqualTo(testCase.expectedErrorCode)
   }
 
   @Test
-  fun getMediationErrorCode_withUnityAdsInitializationError_returnsCorrectValue(
+  fun getInitializationErrorCode_returnsCorrectValue(
     @TestParameter testCase: InitializationErrorTestCase
   ) {
-    val errorCode = UnityAdsAdapterUtils.getMediationErrorCode(testCase.error)
+    val errorCode =
+      UnityAdsAdapterUtils.getInitializationErrorCode(
+        unityAdsError(testCase.unityErrorCode, ERROR_MESSAGE)
+      )
 
     assertThat(errorCode).isEqualTo(testCase.expectedErrorCode)
   }
 
   @Test
-  fun getMediationErrorCode_withUnityAdsLoadError_returnsCorrectValue(
-    @TestParameter testCase: LoadErrorTestCase
-  ) {
-    val errorCode = UnityAdsAdapterUtils.getMediationErrorCode(testCase.error)
+  fun getLoadErrorCode_returnsCorrectValue(@TestParameter testCase: LoadErrorTestCase) {
+    val errorCode =
+      UnityAdsAdapterUtils.getLoadErrorCode(unityAdsError(testCase.unityErrorCode, ERROR_MESSAGE))
 
     assertThat(errorCode).isEqualTo(testCase.expectedErrorCode)
   }
 
   @Test
-  fun getMediationErrorCode_withUnityAdsShowError_returnsCorrectValue(
-    @TestParameter testCase: ShowErrorTestCase
-  ) {
-    val errorCode = UnityAdsAdapterUtils.getMediationErrorCode(testCase.error)
+  fun getShowErrorCode_returnsCorrectValue(@TestParameter testCase: ShowErrorTestCase) {
+    val errorCode =
+      UnityAdsAdapterUtils.getShowErrorCode(unityAdsError(testCase.unityErrorCode, ERROR_MESSAGE))
 
     assertThat(errorCode).isEqualTo(testCase.expectedErrorCode)
+  }
+
+  @Test
+  fun createLoadError_returnsAdErrorWithSdkDomain() {
+    val adError =
+      UnityAdsAdapterUtils.createLoadError(unityAdsError(52100, ERROR_MESSAGE), ERROR_MESSAGE)
+
+    assertThat(adError.code).isEqualTo(404)
+    assertThat(adError.message).isEqualTo(ERROR_MESSAGE)
+    assertThat(adError.domain).isEqualTo(UnityMediationAdapter.SDK_ERROR_DOMAIN)
+  }
+
+  @Test
+  fun createMediationInfo_returnsAdMobGmaVersionAndAdapterVersion() {
+    val gmaVersion = MobileAds.getVersion()
+
+    val mediationInfo = UnityAdsAdapterUtils.createMediationInfo()
+
+    // MediationInfo lowercases the name.
+    assertThat(mediationInfo.name).isEqualTo("admob")
+    assertThat(mediationInfo.version)
+      .isEqualTo(
+        "${gmaVersion.majorVersion}.${gmaVersion.minorVersion}.${gmaVersion.microVersion}"
+      )
+    assertThat(mediationInfo.adapterVersion).isEqualTo(BuildConfig.ADAPTER_VERSION)
+  }
+
+  @Test
+  fun createShowConfiguration_withWatermark_passesWatermarkExtra() {
+    val showConfiguration = UnityAdsAdapterUtils.createShowConfiguration(TEST_WATERMARK)
+
+    assertThat(showConfiguration.extras)
+      .containsExactly(UnityMediationAdapter.KEY_WATERMARK, TEST_WATERMARK)
+  }
+
+  @Test
+  fun createShowConfiguration_withNullWatermark_hasNoExtras() {
+    val showConfiguration = UnityAdsAdapterUtils.createShowConfiguration(null)
+
+    assertThat(showConfiguration.extras).isEmpty()
   }
 
   @Test
@@ -181,12 +215,9 @@ class UnityAdsAdapterUtilsTest {
     requestConfiguration: RequestConfiguration,
     expectedNonBehavioral: Boolean,
   ) {
-    val mockMetaData = mock<MetaData>()
+    UnityAdsAdapterUtils.setUnityAdsPrivacy(requestConfiguration)
 
-    UnityAdsAdapterUtils.setUnityAdsPrivacy(requestConfiguration, mockMetaData)
-
-    verify(mockMetaData).set("user.nonbehavioral", expectedNonBehavioral)
-    verify(mockMetaData).commit()
+    assertThat(UnityAds.nonBehavioral).isEqualTo(expectedNonBehavioral)
   }
 
   @Test
@@ -325,11 +356,10 @@ class UnityAdsAdapterUtilsTest {
         .setTagForUnderAgeOfConsent(RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_UNSPECIFIED)
         .setAgeRestrictedTreatment(AgeRestrictedTreatment.UNSPECIFIED)
         .build()
-    val mockMetaData = mock<MetaData>()
 
-    UnityAdsAdapterUtils.setUnityAdsPrivacy(requestConfiguration, mockMetaData)
+    UnityAdsAdapterUtils.setUnityAdsPrivacy(requestConfiguration)
 
-    verifyNoInteractions(mockMetaData)
+    assertThat(UnityAds.nonBehavioral).isNull()
   }
 
   @Test
@@ -611,4 +641,9 @@ class UnityAdsAdapterUtilsTest {
   }
 
   // endregion
+
+  private companion object {
+    const val ERROR_MESSAGE = "test_error_message"
+    const val TEST_WATERMARK = "test_watermark"
+  }
 }

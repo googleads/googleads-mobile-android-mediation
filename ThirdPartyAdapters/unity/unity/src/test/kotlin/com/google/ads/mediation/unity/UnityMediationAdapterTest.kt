@@ -11,9 +11,7 @@ import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeSignalCallbacks
 import com.google.ads.mediation.adaptertestkit.assertGetSdkVersion
 import com.google.ads.mediation.adaptertestkit.assertThat
-import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
-import com.google.ads.mediation.unity.UnityInitializer.ADMOB
-import com.google.ads.mediation.unity.UnityInitializer.KEY_ADAPTER_VERSION
+import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getInitializationErrorCode
 import com.google.ads.mediation.unity.UnityInterstitialAd.ERROR_MSG_INTERSTITIAL_INITIALIZATION_FAILED
 import com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN
 import com.google.ads.mediation.unity.UnityMediationAdapter.AD_TECHNOLOGY_PROVIDER_ID
@@ -28,7 +26,6 @@ import com.google.ads.mediation.unity.UnityMediationBannerAd.ERROR_MSG_NO_MATCHI
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdFormat
 import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.mediation.MediationBannerAd
 import com.google.android.gms.ads.mediation.MediationBannerAdCallback
@@ -42,16 +39,13 @@ import com.google.android.gms.ads.mediation.MediationRewardedAdCallback
 import com.google.android.gms.ads.mediation.MediationRewardedAdConfiguration
 import com.google.android.gms.ads.mediation.rtb.RtbSignalData
 import com.google.common.truth.Truth.assertThat
-import com.unity3d.ads.IUnityAdsInitializationListener
+import com.unity3d.ads.BannerConfiguration
 import com.unity3d.ads.IUnityAdsTokenListener
+import com.unity3d.ads.InitializationConfiguration
+import com.unity3d.ads.InitializationListener
+import com.unity3d.ads.LoadConfiguration
 import com.unity3d.ads.TokenConfiguration
 import com.unity3d.ads.UnityAds
-import com.unity3d.ads.UnityAds.UnityAdsInitializationError
-import com.unity3d.ads.UnityAdsLoadOptions
-import com.unity3d.ads.metadata.MediationMetaData
-import com.unity3d.ads.metadata.MetaData
-import com.unity3d.services.banners.UnityBannerSize
-import com.unity3d.services.core.properties.SdkProperties
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -65,10 +59,9 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.notNull
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 
@@ -98,12 +91,9 @@ class UnityMediationAdapterTest {
   private val unityAdsWrapper: UnityAdsWrapper = mock()
   private val unityInitializer: UnityInitializer = spy(UnityInitializer(unityAdsWrapper))
   private val unityAdsLoader: UnityAdsLoader = mock()
-  private val unityMetaData: MetaData = mock()
-  private val mediationMetadata: MediationMetaData = mock()
-  private val unityBannerViewWrapper: UnityBannerViewWrapper = mock()
-  private val unityBannerViewFactory: UnityBannerViewFactory = mock()
   private val signalCallbacks = FakeSignalCallbacks()
   private val mediationUtils: MediationUtilsWrapper = mock()
+  private val initializationError = unityAdsError(TEST_UNITY_INIT_ERROR_CODE, TEST_ERROR_MESSAGE)
 
   @Before
   fun setUp() {
@@ -111,7 +101,6 @@ class UnityMediationAdapterTest {
       UnityMediationAdapter(
         unityInitializer,
         unityAdsWrapper,
-        unityBannerViewFactory,
         unityAdsLoader,
         mediationUtils,
       )
@@ -124,44 +113,41 @@ class UnityMediationAdapterTest {
         UnityMediationAdapter.KEY_GAME_ID to TEST_GAME_ID,
       )
 
-    whenever(unityBannerViewFactory.createBannerView(any(), eq(TEST_PLACEMENT_ID), any())) doReturn
-      unityBannerViewWrapper
-    whenever(unityAdsWrapper.getMetaData(any())) doReturn unityMetaData
-    whenever(unityAdsWrapper.getMediationMetaData(any())) doReturn mediationMetadata
     UnityMediationAdapter.setTestMode(false)
   }
 
   @Test
-  fun setTestMode_updatesTestModeAndSdkProperties() {
-    mockStatic(SdkProperties::class.java).use { mockedSdkProperties ->
-      UnityMediationAdapter.setTestMode(true)
+  fun setTestMode_updatesTestMode() {
+    UnityMediationAdapter.setTestMode(true)
 
-      assertThat(UnityMediationAdapter.isTestMode()).isTrue()
-      mockedSdkProperties.verify { SdkProperties.setTestMode(true) }
+    assertThat(UnityMediationAdapter.isTestMode()).isTrue()
 
-      UnityMediationAdapter.setTestMode(false)
+    UnityMediationAdapter.setTestMode(false)
 
-      assertThat(UnityMediationAdapter.isTestMode()).isFalse()
-      mockedSdkProperties.verify { SdkProperties.setTestMode(false) }
-    }
+    assertThat(UnityMediationAdapter.isTestMode()).isFalse()
   }
 
   @Test
-  fun unityAdsWrapperInitialize_passesTestModeToUnityAds() {
-    val realWrapper = UnityAdsWrapper()
-    val initListener: IUnityAdsInitializationListener = mock()
+  fun initialize_passesTestModeInInitializationConfiguration() {
+    mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
 
-    mockStatic(UnityAds::class.java).use { mockedUnityAds ->
-      UnityMediationAdapter.setTestMode(true)
-      realWrapper.initialize(activity, TEST_GAME_ID, initListener)
+    UnityMediationAdapter.setTestMode(true)
+    unityMediationAdapter.initialize(
+      activity,
+      initializationCompleteCallback,
+      mediationConfigurations,
+    )
+    UnityMediationAdapter.setTestMode(false)
+    unityMediationAdapter.initialize(
+      activity,
+      initializationCompleteCallback,
+      mediationConfigurations,
+    )
 
-      mockedUnityAds.verify { UnityAds.initialize(activity, TEST_GAME_ID, true, initListener) }
-
-      UnityMediationAdapter.setTestMode(false)
-      realWrapper.initialize(activity, TEST_GAME_ID, initListener)
-
-      mockedUnityAds.verify { UnityAds.initialize(activity, TEST_GAME_ID, false, initListener) }
-    }
+    val configurationCaptor = argumentCaptor<InitializationConfiguration>()
+    verify(unityAdsWrapper, times(2)).initialize(configurationCaptor.capture(), any())
+    assertThat(configurationCaptor.firstValue.isTestModeEnabled).isTrue()
+    assertThat(configurationCaptor.secondValue.isTestModeEnabled).isFalse()
   }
 
   // region Version tests
@@ -202,7 +188,7 @@ class UnityMediationAdapterTest {
   fun initialize_withCorrectParametersAndSuccess_invokesOnInitializationSucceeded() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
@@ -221,20 +207,17 @@ class UnityMediationAdapterTest {
   fun initialize_withCorrectParametersAndFailure_invokesOnInitializationFailed() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationFailed(
-          UnityAdsInitializationError.INTERNAL_ERROR,
-          TEST_ERROR_MESSAGE,
-        )
+        (args[2] as InitializationListener).onInitializationComplete(initializationError)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
-    val errorCode = getMediationErrorCode(UnityAdsInitializationError.INTERNAL_ERROR)
+    val errorCode = getInitializationErrorCode(initializationError)
     val adError: AdError =
       AdError(
         errorCode,
         ERROR_MSG_INITIALIZATION_FAILURE.format(
-          UnityAdsInitializationError.INTERNAL_ERROR,
+          TEST_UNITY_INIT_ERROR_CODE,
           TEST_ERROR_MESSAGE,
         ),
         SDK_ERROR_DOMAIN,
@@ -250,7 +233,7 @@ class UnityMediationAdapterTest {
   }
 
   @Test
-  fun initialize_withCorrectParameters_commitsUnityMediationMetaDataBeforeInitialization() {
+  fun initialize_withCorrectParameters_passesGameIdContextAndMediationInfo() {
     mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
 
     unityMediationAdapter.initialize(
@@ -259,27 +242,22 @@ class UnityMediationAdapterTest {
       mediationConfigurations,
     )
 
-    inOrder(mediationMetadata) {
-      verify(mediationMetadata).setName(ADMOB)
-      verify(mediationMetadata).commit()
-    }
-    inOrder(mediationMetadata) {
-      verify(mediationMetadata).setVersion(MobileAds.getVersion().toString())
-      verify(mediationMetadata).commit()
-    }
-    inOrder(mediationMetadata) {
-      verify(mediationMetadata).set(KEY_ADAPTER_VERSION, BuildConfig.ADAPTER_VERSION)
-      verify(mediationMetadata).commit()
-    }
-    inOrder(mediationMetadata, unityAdsWrapper) {
-      verify(mediationMetadata).commit()
-      verify(unityAdsWrapper).initialize(any(), any(), any())
-    }
+    val configurationCaptor = argumentCaptor<InitializationConfiguration>()
+    verify(unityAdsWrapper).initialize(configurationCaptor.capture(), any())
+    val configuration = configurationCaptor.firstValue
+    assertThat(configuration.gameId).isEqualTo(TEST_GAME_ID)
+    assertThat(configuration.context).isEqualTo(activity.applicationContext)
+    val mediationInfo = configuration.mediationInfo!!
+    // MediationInfo lowercases the name.
+    assertThat(mediationInfo.name).isEqualTo(UnityInitializer.ADMOB.lowercase())
+    assertThat(mediationInfo.version)
+      .isEqualTo(UnityAdsAdapterUtils.createMediationInfo().version)
+    assertThat(mediationInfo.adapterVersion).isEqualTo(BuildConfig.ADAPTER_VERSION)
   }
 
   // region Additional Consent initialization tests
   @Test
-  fun initialize_withUnknownACConsent_doesNotCommitGdprConsentMetaData() {
+  fun initialize_withUnknownACConsent_doesNotSetUserConsent() {
     mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
 
     mockStatic(UnityAdsAdapterUtils::class.java).use {
@@ -292,14 +270,12 @@ class UnityMediationAdapterTest {
         mediationConfigurations,
       )
 
-      verify(unityMetaData, never()).set(eq("gdpr.consent"), any())
-      verify(unityMetaData, never()).commit()
-      verifyNoMoreInteractions(unityMetaData)
+      verify(unityAdsWrapper, never()).setUserConsent(any())
     }
   }
 
   @Test
-  fun initialize_withTrueACConsent_commitsTrueGdprConsentMetaData() {
+  fun initialize_withTrueACConsent_setsUserConsentTrueBeforeInitialization() {
     mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
 
     mockStatic(UnityAdsAdapterUtils::class.java).use {
@@ -312,16 +288,15 @@ class UnityMediationAdapterTest {
         mediationConfigurations,
       )
 
-      inOrder(unityMetaData) {
-        verify(unityMetaData).set(eq("gdpr.consent"), eq(true))
-        verify(unityMetaData).commit()
+      inOrder(unityAdsWrapper) {
+        verify(unityAdsWrapper).setUserConsent(true)
+        verify(unityAdsWrapper).initialize(any(), any())
       }
-      verifyNoMoreInteractions(unityMetaData)
     }
   }
 
   @Test
-  fun initialize_withFalseACConsent_commitsFalseGdprConsentMetaData() {
+  fun initialize_withFalseACConsent_setsUserConsentFalseBeforeInitialization() {
     mediationConfigurations = listOf(MediationConfiguration(AdFormat.BANNER, serverParameters))
 
     mockStatic(UnityAdsAdapterUtils::class.java).use {
@@ -334,11 +309,10 @@ class UnityMediationAdapterTest {
         mediationConfigurations,
       )
 
-      inOrder(unityMetaData) {
-        verify(unityMetaData).set(eq("gdpr.consent"), eq(false))
-        verify(unityMetaData).commit()
+      inOrder(unityAdsWrapper) {
+        verify(unityAdsWrapper).setUserConsent(false)
+        verify(unityAdsWrapper).initialize(any(), any())
       }
-      verifyNoMoreInteractions(unityMetaData)
     }
   }
 
@@ -512,9 +486,9 @@ class UnityMediationAdapterTest {
 
   @Test
   fun collectSignals_forUnsupportedFormat_invokesSignalCallbacks() {
-    whenever(unityAdsWrapper.getToken(any())) doAnswer
+    whenever(unityAdsWrapper.getToken(any(), any())) doAnswer
       { invocation ->
-        val callback = invocation.arguments[0] as IUnityAdsTokenListener
+        val callback = invocation.arguments[1] as IUnityAdsTokenListener
         callback.onUnityAdsTokenReady(TEST_TOKEN)
       }
 
@@ -527,50 +501,41 @@ class UnityMediationAdapterTest {
       )
 
     unityMediationAdapter.collectSignals(rtbSignalData, signalCallbacks)
-    verify(unityAdsWrapper).getToken(any())
+
     assertThat(signalCallbacks).hasSucceededWith(TEST_TOKEN)
+    val tokenConfigCaptor = argumentCaptor<TokenConfiguration>()
+    verify(unityAdsWrapper).getToken(tokenConfigCaptor.capture(), any())
+    assertEquals(com.unity3d.ads.AdFormat.UNSPECIFIED, tokenConfigCaptor.firstValue.adFormat)
   }
 
   @Test
-  fun collectSignals_withTokenConfiguration_commitsMediationMetaDataBeforeGetToken() {
+  fun collectSignals_forSupportedFormat_passesMediationInfoInTokenConfiguration() {
+    assertCollectSignalsPassesMediationInfo(AdFormat.BANNER)
+  }
+
+  @Test
+  fun collectSignals_forUnsupportedFormat_passesMediationInfoInTokenConfiguration() {
+    assertCollectSignalsPassesMediationInfo(AdFormat.NATIVE)
+  }
+
+  private fun assertCollectSignalsPassesMediationInfo(adFormat: AdFormat) {
     val rtbSignalData =
       RtbSignalData(
         activity,
-        listOf(MediationConfiguration(AdFormat.BANNER, /* serverParameters= */ bundleOf())),
+        listOf(MediationConfiguration(adFormat, /* serverParameters= */ bundleOf())),
         /* networkExtras= */ bundleOf(),
         AdSize.BANNER,
       )
 
     unityMediationAdapter.collectSignals(rtbSignalData, signalCallbacks)
 
-    inOrder(mediationMetadata, unityAdsWrapper) {
-      verify(mediationMetadata).setName(ADMOB)
-      verify(mediationMetadata).setVersion(MobileAds.getVersion().toString())
-      verify(mediationMetadata).set(KEY_ADAPTER_VERSION, BuildConfig.ADAPTER_VERSION)
-      verify(mediationMetadata).commit()
-      verify(unityAdsWrapper).getToken(any(), any())
-    }
-  }
-
-  @Test
-  fun collectSignals_withoutTokenConfiguration_commitsMediationMetaDataBeforeGetToken() {
-    val rtbSignalData =
-      RtbSignalData(
-        activity,
-        listOf(MediationConfiguration(AdFormat.NATIVE, /* serverParameters= */ bundleOf())),
-        /* networkExtras= */ bundleOf(),
-        null,
-      )
-
-    unityMediationAdapter.collectSignals(rtbSignalData, signalCallbacks)
-
-    inOrder(mediationMetadata, unityAdsWrapper) {
-      verify(mediationMetadata).setName(ADMOB)
-      verify(mediationMetadata).setVersion(MobileAds.getVersion().toString())
-      verify(mediationMetadata).set(KEY_ADAPTER_VERSION, BuildConfig.ADAPTER_VERSION)
-      verify(mediationMetadata).commit()
-      verify(unityAdsWrapper).getToken(any())
-    }
+    val tokenConfigCaptor = argumentCaptor<TokenConfiguration>()
+    verify(unityAdsWrapper).getToken(tokenConfigCaptor.capture(), any())
+    val mediationInfo = tokenConfigCaptor.firstValue.mediationInfo!!
+    assertThat(mediationInfo.name).isEqualTo(UnityInitializer.ADMOB.lowercase())
+    assertThat(mediationInfo.version)
+      .isEqualTo(UnityAdsAdapterUtils.createMediationInfo().version)
+    assertThat(mediationInfo.adapterVersion).isEqualTo(BuildConfig.ADAPTER_VERSION)
   }
 
   @Test
@@ -585,7 +550,7 @@ class UnityMediationAdapterTest {
     )
 
     assertThat(initializationCompleteCallback).hasSucceeded()
-    verify(unityAdsWrapper, never()).initialize(any(), any(), any())
+    verify(unityAdsWrapper, never()).initialize(any(), any())
   }
 
   @Test
@@ -686,17 +651,14 @@ class UnityMediationAdapterTest {
   fun loadBannerAd_withCorrectParametersAndInitFailure_callsOnLoadFailed() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationFailed(
-          UnityAdsInitializationError.INTERNAL_ERROR,
-          TEST_ERROR_MESSAGE,
-        )
+        (args[2] as InitializationListener).onInitializationComplete(initializationError)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     mediationBannerAdConfiguration = initializeBannerAd()
     whenever(mediationUtils.findClosestSize(eq(activity), eq(AdSize.BANNER), any())) doReturn
       AdSize.BANNER
-    val errorCode = getMediationErrorCode(UnityAdsInitializationError.INTERNAL_ERROR)
+    val errorCode = getInitializationErrorCode(initializationError)
     val expectedAdError =
       AdError(
         errorCode,
@@ -716,52 +678,52 @@ class UnityMediationAdapterTest {
   fun loadBannerAd_withCorrectParametersAndInitSuccess_invokesBannerViewLoad() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     mediationBannerAdConfiguration = initializeBannerAd()
     whenever(mediationUtils.findClosestSize(eq(activity), eq(AdSize.BANNER), any())) doReturn
       AdSize.BANNER
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
 
     unityMediationAdapter.loadBannerAd(
       mediationBannerAdConfiguration,
       mediationBannerAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(any())
-    inOrder(unityBannerViewWrapper) {
-      verify(unityBannerViewWrapper).setListener(any())
-      verify(unityBannerViewWrapper).load(any())
-    }
+    val bannerConfigurationCaptor = argumentCaptor<BannerConfiguration>()
+    verify(unityAdsLoader).loadBannerAd(bannerConfigurationCaptor.capture(), any())
+    val bannerConfiguration = bannerConfigurationCaptor.firstValue
+    assertThat(bannerConfiguration.placementId).isEqualTo(TEST_PLACEMENT_ID)
+    assertThat(bannerConfiguration.bannerSize.width).isEqualTo(AdSize.BANNER.width)
+    assertThat(bannerConfiguration.bannerSize.height).isEqualTo(AdSize.BANNER.height)
+    assertThat(bannerConfiguration.adMarkup).isEqualTo("")
+    assertThat(bannerConfiguration.extras)
+      .containsExactly(UnityMediationAdapter.KEY_WATERMARK, "watermark")
+    assertThat(bannerConfiguration.mediationInfo?.name).isEqualTo("admob")
   }
 
   @Test
   fun loadRtbBannerAd_withCorrectParametersAndInitSuccess_invokesBannerViewLoadWithBidResponse() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     mediationBannerAdConfiguration = initializeBannerAd(activity, "testBidResponse")
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
 
     unityMediationAdapter.loadRtbBannerAd(
       mediationBannerAdConfiguration,
       mediationBannerAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(any())
-    verify(unityAdsLoadOptions).set(UnityMediationAdapter.KEY_WATERMARK, "watermark")
-    verify(unityAdsLoadOptions).setAdMarkup("testBidResponse")
-    inOrder(unityBannerViewWrapper) {
-      verify(unityBannerViewWrapper).setListener(any())
-      verify(unityBannerViewWrapper).load(any())
-    }
+    val bannerConfigurationCaptor = argumentCaptor<BannerConfiguration>()
+    verify(unityAdsLoader).loadBannerAd(bannerConfigurationCaptor.capture(), any())
+    val bannerConfiguration = bannerConfigurationCaptor.firstValue
+    assertThat(bannerConfiguration.extras)
+      .containsExactly(UnityMediationAdapter.KEY_WATERMARK, "watermark")
+    assertThat(bannerConfiguration.adMarkup).isEqualTo("testBidResponse")
   }
 
   @Test
@@ -770,25 +732,22 @@ class UnityMediationAdapterTest {
     adSize = AdSize.MEDIUM_RECTANGLE
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     mediationBannerAdConfiguration = initializeBannerAd(activity, "testBidResponse")
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn mock()
 
     unityMediationAdapter.loadRtbBannerAd(
       mediationBannerAdConfiguration,
       mediationBannerAdLoadCallback,
     )
 
-    val unityBannerSizeCaptor = argumentCaptor<UnityBannerSize>()
-    verify(unityBannerViewFactory)
-      .createBannerView(eq(activity), eq(TEST_PLACEMENT_ID), unityBannerSizeCaptor.capture())
-    val unityBannerSize = unityBannerSizeCaptor.firstValue
-    assertThat(unityBannerSize.width).isEqualTo(AdSize.MEDIUM_RECTANGLE.width)
-    assertThat(unityBannerSize.height).isEqualTo(AdSize.MEDIUM_RECTANGLE.height)
-    verify(unityBannerViewWrapper).load(any())
+    val bannerConfigurationCaptor = argumentCaptor<BannerConfiguration>()
+    verify(unityAdsLoader).loadBannerAd(bannerConfigurationCaptor.capture(), any())
+    val bannerSize = bannerConfigurationCaptor.firstValue.bannerSize
+    assertThat(bannerSize.width).isEqualTo(AdSize.MEDIUM_RECTANGLE.width)
+    assertThat(bannerSize.height).isEqualTo(AdSize.MEDIUM_RECTANGLE.height)
   }
 
   private fun initializeBannerAd(context: Context, bidResponse: String) =
@@ -884,15 +843,12 @@ class UnityMediationAdapterTest {
   fun loadInterstitialAd_withCorrectParametersAndInitFailure_callsOnLoadFailed() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationFailed(
-          UnityAdsInitializationError.INTERNAL_ERROR,
-          TEST_ERROR_MESSAGE,
-        )
+        (args[2] as InitializationListener).onInitializationComplete(initializationError)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     initializeInterstitialAd()
-    val errorCode = getMediationErrorCode(UnityAdsInitializationError.INTERNAL_ERROR)
+    val errorCode = getInitializationErrorCode(initializationError)
     val expectedAdError =
       AdError(
         errorCode,
@@ -912,12 +868,10 @@ class UnityMediationAdapterTest {
   fun loadInterstitialAd_withCorrectParametersAndInitSuccess_invokesUnityAdsLoad() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
     initializeInterstitialAd()
 
     unityMediationAdapter.loadInterstitialAd(
@@ -925,21 +879,20 @@ class UnityMediationAdapterTest {
       mediationInterstitialAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(notNull())
-    verify(unityAdsLoadOptions).setAdMarkup(eq(""))
-    verify(unityAdsLoader).load(any(), any(), any())
+    val loadConfigurationCaptor = argumentCaptor<LoadConfiguration>()
+    verify(unityAdsLoader).loadInterstitialAd(loadConfigurationCaptor.capture(), any())
+    assertThat(loadConfigurationCaptor.firstValue.placementId).isEqualTo(TEST_PLACEMENT_ID)
+    assertThat(loadConfigurationCaptor.firstValue.adMarkup).isEqualTo("")
   }
 
   @Test
   fun loadRtbInterstitialAd_withCorrectParametersAndInitSuccess_invokesUnityAdsLoad() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
     initializeInterstitialAd(activity, "testBidToken")
 
     unityMediationAdapter.loadRtbInterstitialAd(
@@ -947,9 +900,9 @@ class UnityMediationAdapterTest {
       mediationInterstitialAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(notNull())
-    verify(unityAdsLoadOptions).setAdMarkup("testBidToken")
-    verify(unityAdsLoader).load(any(), any(), any())
+    val loadConfigurationCaptor = argumentCaptor<LoadConfiguration>()
+    verify(unityAdsLoader).loadInterstitialAd(loadConfigurationCaptor.capture(), any())
+    assertThat(loadConfigurationCaptor.firstValue.adMarkup).isEqualTo("testBidToken")
   }
 
   private fun initializeInterstitialAd(context: Context, bidToken: String) {
@@ -1050,15 +1003,12 @@ class UnityMediationAdapterTest {
   fun loadRewardedAd_withCorrectParametersAndInitFailure_callsOnLoadFailed() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationFailed(
-          UnityAdsInitializationError.INTERNAL_ERROR,
-          TEST_ERROR_MESSAGE,
-        )
+        (args[2] as InitializationListener).onInitializationComplete(initializationError)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
     initializeRewardedAd()
-    val errorCode = getMediationErrorCode(UnityAdsInitializationError.INTERNAL_ERROR)
+    val errorCode = getInitializationErrorCode(initializationError)
     val expectedAdError =
       AdError(
         errorCode,
@@ -1078,12 +1028,10 @@ class UnityMediationAdapterTest {
   fun loadRewardedAd_withCorrectParametersAndInitSuccess_invokesUnityAdsLoad() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
     initializeRewardedAd()
 
     unityMediationAdapter.loadRewardedAd(
@@ -1091,31 +1039,30 @@ class UnityMediationAdapterTest {
       mediationRewardedAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(notNull())
-    verify(unityAdsLoadOptions).setAdMarkup(eq(""))
-    verify(unityAdsLoader).load(any(), any(), any())
+    val loadConfigurationCaptor = argumentCaptor<LoadConfiguration>()
+    verify(unityAdsLoader).loadRewardedAd(loadConfigurationCaptor.capture(), any())
+    assertThat(loadConfigurationCaptor.firstValue.placementId).isEqualTo(TEST_PLACEMENT_ID)
+    assertThat(loadConfigurationCaptor.firstValue.adMarkup).isEqualTo("")
   }
 
   @Test
   fun loadRtbRewardedAd_withCorrectParametersAndInitSuccess_invokesUnityAdsLoad() {
     doAnswer { invocation ->
         val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
+        (args[2] as InitializationListener).onInitializationComplete(null)
       }
       .whenever(unityInitializer)
       .initializeUnityAds(any(), any(), any())
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
     initializeRewardedAd(activity, "testBidToken")
 
-    unityMediationAdapter.loadRewardedAd(
+    unityMediationAdapter.loadRtbRewardedAd(
       mediationRewardedAdConfiguration,
       mediationRewardedAdLoadCallback,
     )
 
-    verify(unityAdsLoader).createUnityAdsLoadOptionsWithId(notNull())
-    verify(unityAdsLoadOptions).setAdMarkup("testBidToken")
-    verify(unityAdsLoader).load(any(), any(), any())
+    val loadConfigurationCaptor = argumentCaptor<LoadConfiguration>()
+    verify(unityAdsLoader).loadRewardedAd(loadConfigurationCaptor.capture(), any())
+    assertThat(loadConfigurationCaptor.firstValue.adMarkup).isEqualTo("testBidToken")
   }
 
   private fun initializeRewardedAd(context: Context, bidToken: String) {
@@ -1147,5 +1094,6 @@ class UnityMediationAdapterTest {
     const val TEST_GAME_ID = "gameId"
     const val TEST_PLACEMENT_ID = "placementId"
     const val TEST_TOKEN = "test_token"
+    const val TEST_UNITY_INIT_ERROR_CODE = 52000
   }
 }

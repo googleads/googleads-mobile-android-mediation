@@ -7,30 +7,30 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeMediationRewardedAdCallback
 import com.google.ads.mediation.adaptertestkit.assertThat
-import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
+import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getLoadErrorCode
+import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getShowErrorCode
 import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationRewardedAd
 import com.google.android.gms.ads.mediation.MediationRewardedAdCallback
 import com.google.android.gms.ads.mediation.MediationRewardedAdConfiguration
 import com.google.common.truth.Truth.assertThat
-import com.unity3d.ads.IUnityAdsInitializationListener
-import com.unity3d.ads.UnityAds
-import com.unity3d.ads.UnityAds.UnityAdsLoadError
-import com.unity3d.ads.UnityAds.UnityAdsShowError
-import com.unity3d.ads.UnityAdsLoadOptions
-import com.unity3d.ads.UnityAdsShowOptions
+import com.unity3d.ads.InitializationListener
+import com.unity3d.ads.LoadConfiguration
+import com.unity3d.ads.RewardedAd
+import com.unity3d.ads.ShowConfiguration
+import com.unity3d.ads.ShowFinishState
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.notNull
+import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -53,6 +53,7 @@ class UnityRewardedAdTest {
     )
   private val unityAdsLoader: UnityAdsLoader = mock()
   private val unityInitializer: UnityInitializer = spy(UnityInitializer.getInstance())
+  private val unityRewardedAdObject: RewardedAd = mock()
 
   @Before
   fun setUp() {
@@ -66,32 +67,28 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsAdLoaded_invokesOnSuccess() {
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onAdLoaded_withAd_invokesOnSuccess() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
     assertThat(rewardedAdLoadCallback).hasSucceededWith(unityRewardedAd)
   }
 
   @Test
-  fun onUnityAdsFailedToLoad_invokesOnFailure() {
-    val unityAdsLoadError = UnityAdsLoadError.NO_FILL
-    val errorCode = getMediationErrorCode(unityAdsLoadError)
-    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
+  fun onAdLoaded_withError_invokesOnFailure() {
+    val unityAdsError = unityAdsError(UNITY_ERROR_CODE_NO_FILL, TEST_ERROR_MESSAGE)
+    val expectedAdError =
+      AdError(getLoadErrorCode(unityAdsError), TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
 
-    unityRewardedAd.unityLoadListener.onUnityAdsFailedToLoad(
-      TEST_PLACEMENT_ID,
-      unityAdsLoadError,
-      TEST_ERROR_MESSAGE,
-    )
+    unityRewardedAd.unityLoadListener.onAdLoaded(null, unityAdsError)
 
     assertThat(rewardedAdLoadCallback).hasFailedWith(expectedAdError)
   }
 
   @Test
-  fun onUnityAdsShowStart_invokesOnAdOpenedReportAdImpressionAndOnVideoStart() {
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onStarted_invokesOnAdOpenedReportAdImpressionAndOnVideoStart() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
-    unityRewardedAd.unityShowListener.onUnityAdsShowStart(TEST_PLACEMENT_ID)
+    unityRewardedAd.unityShowListener.onStarted(unityRewardedAdObject)
 
     assertThat(rewardedAdCallback.isOpened).isTrue()
     assertThat(rewardedAdCallback.isImpressionReported).isTrue()
@@ -99,8 +96,8 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsShowStart_withNullAdCallback_doesNotInvokeAnyCallbackMethod() {
-    unityRewardedAd.unityShowListener.onUnityAdsShowStart(TEST_PLACEMENT_ID)
+  fun onStarted_withNullAdCallback_doesNotInvokeAnyCallbackMethod() {
+    unityRewardedAd.unityShowListener.onStarted(unityRewardedAdObject)
 
     assertThat(rewardedAdCallback.isOpened).isFalse()
     assertThat(rewardedAdCallback.isImpressionReported).isFalse()
@@ -108,29 +105,35 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsShowClick_invokesReportAdClicked() {
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onClicked_invokesReportAdClicked() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
-    unityRewardedAd.unityShowListener.onUnityAdsShowClick(TEST_PLACEMENT_ID)
+    unityRewardedAd.unityShowListener.onClicked(unityRewardedAdObject)
 
     assertThat(rewardedAdCallback.isClicked).isTrue()
   }
 
   @Test
-  fun onUnityAdsShowClick_withNullAdCallback_doesNotInvokeReportAdClicked() {
-    unityRewardedAd.unityShowListener.onUnityAdsShowClick(TEST_PLACEMENT_ID)
+  fun onClicked_withNullAdCallback_doesNotInvokeReportAdClicked() {
+    unityRewardedAd.unityShowListener.onClicked(unityRewardedAdObject)
 
     assertThat(rewardedAdCallback.isClicked).isFalse()
   }
 
   @Test
-  fun onUnityAdsShowComplete_withStateCompleted_invokesOnVideoCompleteOnUserEarnedRewardAndOnAdClosed() {
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onRewarded_doesNotInvokeOnUserEarnedReward() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
-    unityRewardedAd.unityShowListener.onUnityAdsShowComplete(
-      TEST_PLACEMENT_ID,
-      UnityAds.UnityAdsShowCompletionState.COMPLETED,
-    )
+    unityRewardedAd.unityShowListener.onRewarded(unityRewardedAdObject)
+
+    assertThat(rewardedAdCallback.isUserEarnedReward).isFalse()
+  }
+
+  @Test
+  fun onCompleted_withStateCompleted_invokesOnVideoCompleteOnUserEarnedRewardAndOnAdClosed() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
+
+    unityRewardedAd.unityShowListener.onCompleted(unityRewardedAdObject, ShowFinishState.COMPLETED)
 
     assertThat(rewardedAdCallback.isVideoCompleted).isTrue()
     assertThat(rewardedAdCallback.isUserEarnedReward).isTrue()
@@ -138,13 +141,10 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsShowComplete_withStateNotCompleted_invokesOnlyOnAdClosed() {
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onCompleted_withStateSkipped_invokesOnlyOnAdClosed() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
-    unityRewardedAd.unityShowListener.onUnityAdsShowComplete(
-      TEST_PLACEMENT_ID,
-      UnityAds.UnityAdsShowCompletionState.SKIPPED,
-    )
+    unityRewardedAd.unityShowListener.onCompleted(unityRewardedAdObject, ShowFinishState.SKIPPED)
 
     assertThat(rewardedAdCallback.isVideoCompleted).isFalse()
     assertThat(rewardedAdCallback.isUserEarnedReward).isFalse()
@@ -152,11 +152,8 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsShowComplete_withNullAdCallback_doesNotInvokeAnyCallbackMethod() {
-    unityRewardedAd.unityShowListener.onUnityAdsShowComplete(
-      TEST_PLACEMENT_ID,
-      UnityAds.UnityAdsShowCompletionState.COMPLETED,
-    )
+  fun onCompleted_withNullAdCallback_doesNotInvokeAnyCallbackMethod() {
+    unityRewardedAd.unityShowListener.onCompleted(unityRewardedAdObject, ShowFinishState.COMPLETED)
 
     assertThat(rewardedAdCallback.isVideoCompleted).isFalse()
     assertThat(rewardedAdCallback.isUserEarnedReward).isFalse()
@@ -164,110 +161,100 @@ class UnityRewardedAdTest {
   }
 
   @Test
-  fun onUnityAdsShowFailure_invokesOnAdFailedToShow() {
-    val unityAdsShowError = UnityAdsShowError.INTERNAL_ERROR
-    val errorCode = getMediationErrorCode(unityAdsShowError)
-    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun onFailed_invokesOnAdFailedToShow() {
+    val unityAdsError = unityAdsError(UNITY_ERROR_CODE_SHOW_INTERNAL, TEST_ERROR_MESSAGE)
+    val expectedAdError =
+      AdError(getShowErrorCode(unityAdsError), TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
-    unityRewardedAd.unityShowListener.onUnityAdsShowFailure(
-      TEST_PLACEMENT_ID,
-      unityAdsShowError,
-      TEST_ERROR_MESSAGE,
-    )
+    unityRewardedAd.unityShowListener.onFailed(unityRewardedAdObject, unityAdsError)
 
     assertThat(rewardedAdCallback.isFailedToShow).isTrue()
     assertThat(rewardedAdCallback.adFailedToShowError).isEqualTo(expectedAdError)
   }
 
   @Test
-  fun onUnityAdsShowFailure_withNullAdCallback_doesNotInvokeOnAdFailedToShow() {
-    unityRewardedAd.unityShowListener.onUnityAdsShowFailure(
-      TEST_PLACEMENT_ID,
-      UnityAdsShowError.INTERNAL_ERROR,
-      TEST_ERROR_MESSAGE,
+  fun onFailed_withNullAdCallback_doesNotInvokeOnAdFailedToShow() {
+    unityRewardedAd.unityShowListener.onFailed(
+      unityRewardedAdObject,
+      unityAdsError(UNITY_ERROR_CODE_SHOW_INTERNAL, TEST_ERROR_MESSAGE),
     )
 
     assertThat(rewardedAdCallback.isFailedToShow).isFalse()
   }
 
   @Test
-  fun showAd_withNonActivityContext_callsShowWithNullActivity() {
-    val unityAdsShowOptions: UnityAdsShowOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsShowOptionsWithId(anyOrNull())) doReturn
-      unityAdsShowOptions
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
+  fun showAd_withNonActivityContext_showsWithNullActivity() {
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
     unityRewardedAd.showAd(ApplicationProvider.getApplicationContext())
 
-    verify(unityAdsLoader).show(isNull(), any(), any(), any())
+    verify(unityRewardedAdObject).show(isNull(), any(), eq(unityRewardedAd.unityShowListener))
   }
 
   @Test
-  fun showAd_invokesUnityAdsShow() {
-    doAnswer { invocation ->
-        val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
-      }
-      .whenever(unityInitializer)
-      .initializeUnityAds(any(), any(), any())
-    whenever(rewardedAdConfiguration.serverParameters) doReturn
-      bundleOf(
-        UnityMediationAdapter.KEY_PLACEMENT_ID to TEST_PLACEMENT_ID,
-        UnityMediationAdapter.KEY_GAME_ID to TEST_GAME_ID,
-      )
-    whenever(rewardedAdConfiguration.context) doReturn activity
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    val unityAdsShowOptions: UnityAdsShowOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
-    whenever(unityAdsLoader.createUnityAdsShowOptionsWithId(any())) doReturn unityAdsShowOptions
+  fun loadAd_thenShowAd_loadsWithPlacementAndShowsWithWatermark() {
+    mockInitializationSuccess()
     unityRewardedAd.loadAd(rewardedAdConfiguration)
-    unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_LOADED_PLACEMENT_ID)
+    val loadConfigurationCaptor = argumentCaptor<LoadConfiguration>()
+    verify(unityAdsLoader)
+      .loadRewardedAd(loadConfigurationCaptor.capture(), eq(unityRewardedAd.unityLoadListener))
+    assertThat(loadConfigurationCaptor.firstValue.placementId).isEqualTo(TEST_PLACEMENT_ID)
+    assertThat(loadConfigurationCaptor.firstValue.adMarkup).isEqualTo(TEST_BID_RESPONSE)
+    assertThat(loadConfigurationCaptor.firstValue.mediationInfo?.name).isEqualTo("admob")
+    unityRewardedAd.unityLoadListener.onAdLoaded(unityRewardedAdObject, null)
 
     unityRewardedAd.showAd(activity)
 
-    verify(unityAdsLoader).createUnityAdsShowOptionsWithId(notNull())
-    verify(unityAdsShowOptions).set(UnityMediationAdapter.KEY_WATERMARK, TEST_WATERMARK)
-    verify(unityAdsLoader).show(any(), eq(TEST_LOADED_PLACEMENT_ID), any(), any())
+    val showConfigurationCaptor = argumentCaptor<ShowConfiguration>()
+    verify(unityRewardedAdObject)
+      .show(
+        eq(activity),
+        showConfigurationCaptor.capture(),
+        eq(unityRewardedAd.unityShowListener),
+      )
+    assertThat(showConfigurationCaptor.firstValue.extras)
+      .containsExactly(UnityMediationAdapter.KEY_WATERMARK, TEST_WATERMARK)
   }
 
   @Test
-  fun showAd_withNullPlacementId_invokesUnityAdsShowWithNullId() {
-    doAnswer { invocation ->
-        val args = invocation.arguments
-        (args[2] as IUnityAdsInitializationListener).onInitializationComplete()
-      }
-      .whenever(unityInitializer)
-      .initializeUnityAds(any(), any(), any())
-    whenever(rewardedAdConfiguration.serverParameters) doReturn
-      bundleOf(
-        UnityMediationAdapter.KEY_PLACEMENT_ID to TEST_PLACEMENT_ID,
-        UnityMediationAdapter.KEY_GAME_ID to TEST_GAME_ID,
-      )
-    whenever(rewardedAdConfiguration.context) doReturn activity
-    val unityAdsLoadOptions: UnityAdsLoadOptions = mock()
-    val unityAdsShowOptions: UnityAdsShowOptions = mock()
-    whenever(unityAdsLoader.createUnityAdsLoadOptionsWithId(any())) doReturn unityAdsLoadOptions
-    whenever(unityAdsLoader.createUnityAdsShowOptionsWithId(any())) doReturn unityAdsShowOptions
+  fun showAd_afterLoadFailure_doesNotShow() {
+    mockInitializationSuccess()
     unityRewardedAd.loadAd(rewardedAdConfiguration)
-    val unityAdsLoadError = UnityAdsLoadError.NO_FILL
-    unityRewardedAd.unityLoadListener.onUnityAdsFailedToLoad(
+    unityRewardedAd.unityLoadListener.onAdLoaded(
       null,
-      unityAdsLoadError,
-      TEST_ERROR_MESSAGE,
+      unityAdsError(UNITY_ERROR_CODE_NO_FILL, TEST_ERROR_MESSAGE),
     )
 
     unityRewardedAd.showAd(activity)
 
-    verify(unityAdsLoader).createUnityAdsShowOptionsWithId(notNull())
-    verify(unityAdsLoader).show(any(), isNull(), any(), any())
+    verify(unityRewardedAdObject, never()).show(any(), any(), any())
+    assertThat(rewardedAdCallback.isFailedToShow).isFalse()
+  }
+
+  private fun mockInitializationSuccess() {
+    doAnswer { invocation ->
+        val args = invocation.arguments
+        (args[2] as InitializationListener).onInitializationComplete(null)
+      }
+      .whenever(unityInitializer)
+      .initializeUnityAds(any(), any(), any())
+    whenever(rewardedAdConfiguration.serverParameters) doReturn
+      bundleOf(
+        UnityMediationAdapter.KEY_PLACEMENT_ID to TEST_PLACEMENT_ID,
+        UnityMediationAdapter.KEY_GAME_ID to TEST_GAME_ID,
+      )
+    whenever(rewardedAdConfiguration.context) doReturn activity
+    whenever(rewardedAdConfiguration.bidResponse) doReturn TEST_BID_RESPONSE
   }
 
   companion object {
     private const val TEST_PLACEMENT_ID = "test_placement_id"
     private const val TEST_GAME_ID = "test_game_id"
-    private const val TEST_LOADED_PLACEMENT_ID = "test_loaded_placement_id"
     private const val TEST_ERROR_MESSAGE = "test_error_message"
     private const val TEST_WATERMARK = "test_watermark"
+    private const val TEST_BID_RESPONSE = "test_bid_response"
+    private const val UNITY_ERROR_CODE_NO_FILL = 52100
+    private const val UNITY_ERROR_CODE_SHOW_INTERNAL = 52202
   }
 }

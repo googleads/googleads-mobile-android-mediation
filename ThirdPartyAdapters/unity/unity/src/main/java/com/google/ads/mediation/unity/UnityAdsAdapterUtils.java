@@ -14,6 +14,7 @@
 
 package com.google.ads.mediation.unity;
 
+import static com.google.ads.mediation.unity.UnityMediationAdapter.KEY_WATERMARK;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.TAG;
 import static com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE;
@@ -33,16 +34,20 @@ import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdFormat;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AgeRestrictedTreatment;
+import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.RequestConfiguration;
+import com.google.android.gms.ads.VersionInfo;
 import com.google.android.gms.ads.mediation.MediationConfiguration;
 import com.google.android.gms.ads.mediation.rtb.RtbSignalData;
+import com.unity3d.ads.BannerSize;
+import com.unity3d.ads.MediationInfo;
+import com.unity3d.ads.ShowConfiguration;
 import com.unity3d.ads.UnityAds;
-import com.unity3d.ads.UnityAds.UnityAdsInitializationError;
-import com.unity3d.ads.metadata.MetaData;
-import com.unity3d.services.banners.BannerErrorInfo;
-import com.unity3d.services.banners.UnityBannerSize;
+import com.unity3d.ads.UnityAdsError;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Locale;
 
 /** Utility class for the Unity adapter. */
 public class UnityAdsAdapterUtils {
@@ -73,44 +78,51 @@ public class UnityAdsAdapterUtils {
   /** Private constructor */
   private UnityAdsAdapterUtils() {}
 
+  // Unity Ads public error codes (UnityAdsError.getCode()) that the adapter maps.
+  static final int UNITY_ERROR_CODE_TIMEOUT = 2;
+  static final int UNITY_ERROR_CODE_INIT_MISSING_CONTEXT = 52007;
+  static final int UNITY_ERROR_CODE_LOAD_NO_FILL = 52100;
+  static final int UNITY_ERROR_CODE_LOAD_NOT_INITIALIZED = 52101;
+  static final int UNITY_ERROR_CODE_SHOW_ALREADY_SHOWN = 52201;
+  static final int UNITY_ERROR_CODE_SHOW_INTERNAL = 52202;
+
   /**
-   * Creates an {@link AdError} object based on the specified {@link
-   * UnityAds.UnityAdsInitializationError}.
+   * Creates an initialization {@link AdError} for the specified {@link UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @param description the error message.
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
-      @NonNull UnityAds.UnityAdsInitializationError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
+  static AdError createInitializationError(
+      @NonNull UnityAdsError unityAdsError, @NonNull String description) {
+    return createAdError(getInitializationErrorCode(unityAdsError), description);
   }
 
   /**
-   * Creates an {@link AdError} object based on the specified {@link UnityAds.UnityAdsLoadError}.
+   * Creates a full-screen ad load {@link AdError} for the specified {@link UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @param description the error message.
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
-      @NonNull UnityAds.UnityAdsLoadError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
+  static AdError createLoadError(
+      @NonNull UnityAdsError unityAdsError, @NonNull String description) {
+    return createAdError(getLoadErrorCode(unityAdsError), description);
   }
 
   /**
-   * Creates an {@link AdError} object based on the specified {@link UnityAds.UnityAdsShowError}.
+   * Creates a full-screen ad show {@link AdError} for the specified {@link UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @param description the error message.
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
-      @NonNull UnityAds.UnityAdsShowError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
+  static AdError createShowError(
+      @NonNull UnityAdsError unityAdsError, @NonNull String description) {
+    return createAdError(getShowErrorCode(unityAdsError), description);
   }
 
   /**
@@ -126,107 +138,98 @@ public class UnityAdsAdapterUtils {
   }
 
   /**
-   * Gets the mediation specific error code for the specified {@link BannerErrorInfo}.
+   * Gets the mediation specific banner load error code for the specified {@link UnityAdsError}.
    *
-   * @param errorInfo error object from Unity.
+   * @param unityAdsError error object from Unity.
    * @return mediation specific banner error code.
    */
-  static int getMediationErrorCode(@NonNull BannerErrorInfo errorInfo) {
-    int errorCode = 200;
-    switch (errorInfo.errorCode) {
-      case UNKNOWN:
-        errorCode = 201;
-        break;
-      case NATIVE_ERROR:
-        errorCode = 202;
-        break;
-      case WEBVIEW_ERROR:
-        errorCode = 203;
-        break;
-      case NO_FILL:
-        errorCode = 204;
-        break;
+  static int getBannerErrorCode(@NonNull UnityAdsError unityAdsError) {
+    if (unityAdsError.getCode() == UNITY_ERROR_CODE_LOAD_NO_FILL) {
+      return 204;
     }
-    return errorCode;
+    return 202;
   }
 
   /**
-   * Gets the mediation specific error code for the specified {@link
-   * UnityAds.UnityAdsInitializationError}.
+   * Gets the mediation specific initialization error code for the specified {@link
+   * UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @return mediation specific initialization error code.
    */
-  static int getMediationErrorCode(@NonNull UnityAdsInitializationError unityAdsError) {
-    switch (unityAdsError) {
-      case INTERNAL_ERROR:
-        return 301;
-      case INVALID_ARGUMENT:
-        return 302;
-      case AD_BLOCKER_DETECTED:
-        return 303;
-        // Excluding default to allow for compile warnings if UnityAdsInitializationError is
-        // expanded in the future.
+  static int getInitializationErrorCode(@NonNull UnityAdsError unityAdsError) {
+    if (unityAdsError.getCode() == UNITY_ERROR_CODE_INIT_MISSING_CONTEXT) {
+      return 302;
     }
-    return 300;
+    return 301;
   }
 
   /**
-   * Gets the mediation specific error code for the specified {@link UnityAds.UnityAdsLoadError}.
+   * Gets the mediation specific full-screen ad load error code for the specified {@link
+   * UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @return mediation specific load error code.
    */
-  static int getMediationErrorCode(@NonNull UnityAds.UnityAdsLoadError unityAdsError) {
-    switch (unityAdsError) {
-      case INITIALIZE_FAILED:
+  static int getLoadErrorCode(@NonNull UnityAdsError unityAdsError) {
+    switch (unityAdsError.getCode()) {
+      case UNITY_ERROR_CODE_LOAD_NOT_INITIALIZED:
         return 401;
-      case INTERNAL_ERROR:
-        return 402;
-      case INVALID_ARGUMENT:
-        return 403;
-      case NO_FILL:
+      case UNITY_ERROR_CODE_LOAD_NO_FILL:
         return 404;
-      case TIMEOUT:
+      case UNITY_ERROR_CODE_TIMEOUT:
         return 405;
-        // Excluding default to allow for compile warnings if UnityAdsLoadError is expanded
-        // in the future.
+      default:
+        return 402;
     }
-    return 400;
   }
 
   /**
-   * Gets the mediation specific error code for the specified {@link UnityAds.UnityAdsShowError}.
+   * Gets the mediation specific full-screen ad show error code for the specified {@link
+   * UnityAdsError}.
    *
    * @param unityAdsError error object from Unity.
    * @return mediation specific show error code.
    */
-  static int getMediationErrorCode(@NonNull UnityAds.UnityAdsShowError unityAdsError) {
-    switch (unityAdsError) {
-      case NOT_INITIALIZED:
-        return 501;
-      case NOT_READY:
-        return 502;
-      case VIDEO_PLAYER_ERROR:
-        return 503;
-      case INVALID_ARGUMENT:
-        return 504;
-      case NO_CONNECTION:
-        return 505;
-      case ALREADY_SHOWING:
+  static int getShowErrorCode(@NonNull UnityAdsError unityAdsError) {
+    switch (unityAdsError.getCode()) {
+      case UNITY_ERROR_CODE_SHOW_ALREADY_SHOWN:
         return 506;
-      case INTERNAL_ERROR:
+      case UNITY_ERROR_CODE_SHOW_INTERNAL:
         return 507;
-      case TIMEOUT:
+      case UNITY_ERROR_CODE_TIMEOUT:
         return 508;
-        // Excluding default to allow for compile warnings if UnityAdsShowError is expanded
-        // in the future.
+      default:
+        return 500;
     }
-    return 500;
+  }
+
+  /** Returns a {@link ShowConfiguration} that passes the AdMob watermark, if any. */
+  @NonNull
+  static ShowConfiguration createShowConfiguration(@Nullable String watermark) {
+    ShowConfiguration.Builder builder = new ShowConfiguration.Builder();
+    if (watermark != null) {
+      builder.withExtras(Collections.singletonMap(KEY_WATERMARK, watermark));
+    }
+    return builder.build();
+  }
+
+  /** Returns the mediation info sent to Unity Ads: AdMob, the GMA SDK version and adapter version. */
+  @NonNull
+  static MediationInfo createMediationInfo() {
+    VersionInfo gmaVersion = MobileAds.getVersion();
+    String gmaVersionString =
+        String.format(
+            Locale.US,
+            "%d.%d.%d",
+            gmaVersion.getMajorVersion(),
+            gmaVersion.getMinorVersion(),
+            gmaVersion.getMicroVersion());
+    return new MediationInfo(UnityInitializer.ADMOB, gmaVersionString, BuildConfig.ADAPTER_VERSION);
   }
 
   @Nullable
-  public static UnityBannerSize getUnityBannerSize(
+  public static BannerSize getUnityBannerSize(
       @NonNull Context context,
       @NonNull AdSize adSize,
       boolean isRtb,
@@ -237,11 +240,11 @@ public class UnityAdsAdapterUtils {
 
     AdSize closestSize = mediationUtils.findClosestSize(context, adSize, potentials);
     if (closestSize != null) {
-      return new UnityBannerSize(closestSize.getWidth(), closestSize.getHeight());
+      return new BannerSize(closestSize.getWidth(), closestSize.getHeight());
     }
 
     if (isRtb) {
-      return new UnityBannerSize(adSize.getWidth(), adSize.getHeight());
+      return new BannerSize(adSize.getWidth(), adSize.getHeight());
     } else {
       return null;
     }
@@ -252,10 +255,8 @@ public class UnityAdsAdapterUtils {
    *
    * @param requestConfiguration used to read the value that indicates whether the app should be
    *     treated as child-directed for purposes of the COPPA, under age consent, or age-restricted.
-   * @param userMetaData used to save changes on configuration values in the Unity3D SDK.
    */
-  public static void setUnityAdsPrivacy(
-      RequestConfiguration requestConfiguration, MetaData userMetaData) {
+  public static void setUnityAdsPrivacy(RequestConfiguration requestConfiguration) {
     int tagForChildDirectedTreatment = requestConfiguration.getTagForChildDirectedTreatment();
     int tagForUnderAgeOfConsent = requestConfiguration.getTagForUnderAgeOfConsent();
 
@@ -273,14 +274,12 @@ public class UnityAdsAdapterUtils {
 
     // If at least one signal indicates child, we set non-behavioral to true for this session
     if (isChildDirected || isUnderAge || isAgeRestrictedTreatmentChild) {
-      userMetaData.set("user.nonbehavioral", true);
-      userMetaData.commit();
+      UnityAds.setNonBehavioral(true);
     }
     // If none indicates child but we get explicit non-child signals, we set non-behavioral to false
     // for this session
     else if (isNotChildDirected || isNotUnderAge || isAgeRestrictedTreatmentTeen) {
-      userMetaData.set("user.nonbehavioral", false);
-      userMetaData.commit();
+      UnityAds.setNonBehavioral(false);
     }
   }
 

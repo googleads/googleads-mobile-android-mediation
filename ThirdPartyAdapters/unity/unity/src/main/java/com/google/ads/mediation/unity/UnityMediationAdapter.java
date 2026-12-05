@@ -14,7 +14,7 @@
 
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
 import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.getAdFormat;
 
 import android.content.Context;
@@ -42,11 +42,9 @@ import com.google.android.gms.ads.mediation.MediationRewardedAdConfiguration;
 import com.google.android.gms.ads.mediation.rtb.RtbAdapter;
 import com.google.android.gms.ads.mediation.rtb.RtbSignalData;
 import com.google.android.gms.ads.mediation.rtb.SignalCallbacks;
-import com.unity3d.ads.IUnityAdsInitializationListener;
 import com.unity3d.ads.IUnityAdsTokenListener;
 import com.unity3d.ads.TokenConfiguration;
 import com.unity3d.ads.UnityAds;
-import com.unity3d.services.core.properties.SdkProperties;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.HashSet;
@@ -168,7 +166,6 @@ public class UnityMediationAdapter extends RtbAdapter {
    */
   public static void setTestMode(boolean testMode) {
     UnityMediationAdapter.testMode = testMode;
-    SdkProperties.setTestMode(testMode);
   }
 
   /** Returns whether the Unity Ads SDK is configured to run in test mode. */
@@ -179,8 +176,6 @@ public class UnityMediationAdapter extends RtbAdapter {
   private final UnityAdsWrapper unityAdsWrapper;
 
   private final UnityInitializer unityInitializer;
-
-  private final UnityBannerViewFactory unityBannerViewFactory;
 
   private final UnityAdsLoader unityAdsLoader;
 
@@ -209,7 +204,6 @@ public class UnityMediationAdapter extends RtbAdapter {
   public UnityMediationAdapter() {
     unityInitializer = UnityInitializer.getInstance();
     unityAdsWrapper = new UnityAdsWrapper();
-    unityBannerViewFactory = new UnityBannerViewFactory();
     this.unityAdsLoader = new UnityAdsLoader();
     mediationUtils = new MediationUtilsWrapper();
   }
@@ -218,7 +212,7 @@ public class UnityMediationAdapter extends RtbAdapter {
   public void collectSignals(
       @NonNull RtbSignalData rtbSignalData, @NonNull SignalCallbacks signalCallbacks) {
     AdFormat adFormat = getAdFormat(rtbSignalData);
-    com.unity3d.ads.AdFormat unityAdFormat = null;
+    com.unity3d.ads.AdFormat unityAdFormat;
 
     if (adFormat == AdFormat.BANNER) {
       unityAdFormat = com.unity3d.ads.AdFormat.BANNER;
@@ -228,16 +222,15 @@ public class UnityMediationAdapter extends RtbAdapter {
       unityAdFormat = com.unity3d.ads.AdFormat.INTERSTITIAL;
     } else {
       Log.w(TAG, "Unsupported ad format for Unity Ads: " + adFormat);
+      unityAdFormat = com.unity3d.ads.AdFormat.UNSPECIFIED;
     }
 
-    unityInitializer.setMediationMetaData(rtbSignalData.getContext());
     IUnityAdsTokenListener listener = new RoutingTokenListener(signalCallbacks);
-    if (unityAdFormat != null) {
-      TokenConfiguration tokenConfiguration = new TokenConfiguration(unityAdFormat);
-      unityAdsWrapper.getToken(tokenConfiguration, listener);
-    } else {
-      unityAdsWrapper.getToken(listener);
-    }
+    TokenConfiguration tokenConfiguration =
+        new TokenConfiguration.Builder(unityAdFormat)
+            .withMediationInfo(UnityAdsAdapterUtils.createMediationInfo())
+            .build();
+    unityAdsWrapper.getToken(tokenConfiguration, listener);
   }
 
   /** Routes a null or empty token to onFailure and a non-empty token to onSuccess. */
@@ -267,12 +260,10 @@ public class UnityMediationAdapter extends RtbAdapter {
   UnityMediationAdapter(
       UnityInitializer unityInitializer,
       UnityAdsWrapper unityAdsWrapper,
-      UnityBannerViewFactory unityBannerViewFactory,
       UnityAdsLoader unityAdsLoader,
       MediationUtilsWrapper mediationUtilsWrapper) {
     this.unityInitializer = unityInitializer;
     this.unityAdsWrapper = unityAdsWrapper;
-    this.unityBannerViewFactory = unityBannerViewFactory;
     this.unityAdsLoader = unityAdsLoader;
     mediationUtils = mediationUtilsWrapper;
   }
@@ -355,27 +346,21 @@ public class UnityMediationAdapter extends RtbAdapter {
     unityInitializer.initializeUnityAds(
         context,
         gameID,
-        new IUnityAdsInitializationListener() {
-          @Override
-          public void onInitializationComplete() {
+        unityAdsError -> {
+          if (unityAdsError == null) {
             Log.d(TAG, "Unity Ads initialized successfully.");
             initializationCompleteCallback.onInitializationSucceeded();
+            return;
           }
-
-          @Override
-          public void onInitializationFailed(
-              UnityAds.UnityAdsInitializationError unityAdsInitializationError,
-              String errorMessage) {
-            AdError adError =
-                createSDKError(
-                    unityAdsInitializationError,
-                    String.format(
-                        ERROR_MSG_INITIALIZATION_FAILURE,
-                        unityAdsInitializationError,
-                        errorMessage));
-            Log.d(TAG, adError.toString());
-            initializationCompleteCallback.onInitializationFailed(adError);
-          }
+          AdError adError =
+              createInitializationError(
+                  unityAdsError,
+                  String.format(
+                      ERROR_MSG_INITIALIZATION_FAILURE,
+                      unityAdsError.getCode(),
+                      unityAdsError.getMessage()));
+          Log.d(TAG, adError.toString());
+          initializationCompleteCallback.onInitializationFailed(adError);
         });
   }
 
@@ -398,8 +383,7 @@ public class UnityMediationAdapter extends RtbAdapter {
       @NonNull MediationBannerAdConfiguration mediationBannerAdConfiguration,
       @NonNull MediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback> callback) {
     bannerAd =
-        new UnityMediationBannerAd(
-            callback, unityInitializer, unityBannerViewFactory, unityAdsLoader);
+        new UnityMediationBannerAd(callback, unityInitializer, unityAdsLoader);
     bannerAd.loadAd(mediationBannerAdConfiguration, mediationUtils);
   }
 
@@ -407,8 +391,7 @@ public class UnityMediationAdapter extends RtbAdapter {
   public void loadRtbBannerAd(@NonNull MediationBannerAdConfiguration adConfiguration,
       @NonNull MediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback> callback) {
     bannerRtbAd =
-        new UnityMediationBannerAd(
-            callback, unityInitializer, unityBannerViewFactory, unityAdsLoader);
+        new UnityMediationBannerAd(callback, unityInitializer, unityAdsLoader);
     bannerRtbAd.loadAd(adConfiguration, mediationUtils);
   }
 
