@@ -67,14 +67,14 @@ jobs:
           fi
 
           # 2. Discover and filter adapters
-          NON_ADAPTERS="adaptertestkit common prerelease"
+          NON_ADAPTERS="adaptertestkit common gradle prerelease"
           # TODO(b/519896882): Remove these directories once they are cleaned up on GitHub.
           DEPRECATED_ADAPTERS="adcolony fyber nend tapjoy vungle"
           ADAPTERS=$(ls -d ThirdPartyAdapters/*/ | sed 's/ThirdPartyAdapters\///' | sed 's/\///')
 
           # Check for global changes (common utilities, workflow files themselves, or manual dispatch)
           TEST_ALL=false
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || echo "$CHANGED_FILES" | grep -q -E "^ThirdPartyAdapters/(common|adaptertestkit)/|^\.github/workflows/"; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || echo "$CHANGED_FILES" | grep -q -E "^ThirdPartyAdapters/(common|adaptertestkit|gradle)/|^\.github/workflows/"; then
             TEST_ALL=true
           fi
 
