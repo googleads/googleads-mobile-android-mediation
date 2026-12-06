@@ -18,6 +18,7 @@ import android.content.Context
 import android.net.Uri
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fyber.inneractive.sdk.external.InneractiveAdSpot
@@ -48,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -389,6 +391,35 @@ class DTExchangeNativeAdMapperTest {
       assertThat(containerView.getChildAt(0)).isSameInstanceAs(nativeAdView)
       assertThat(ctaView.parent).isSameInstanceAs(nativeAdView)
       assertThat(nativeAdView.containsView(unmappedView)).isTrue()
+    }
+  }
+
+  @Test
+  fun trackViews_withAnIconImageView_registersItAsTheAdIcon() {
+    val content =
+      mock<NativeAdContent> { on { appIcon } doReturn Uri.parse("https://www.TestURL.com") }
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mock<InneractiveAdViewUnitController>()
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), content)
+      val containerView = FrameLayout(context)
+      val iconView = ImageView(context)
+      containerView.addView(iconView)
+      val clickableAssetViews = mapOf(NativeAdAssetNames.ASSET_ICON to iconView)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, clickableAssetViews, emptyMap())
+
+      // The privacy icon goes on the ad icon's corner for an ad without a main asset (an icon ad)
+      verify(content).registerViewsForInteraction(any(), anyOrNull(), eq(iconView), any())
     }
   }
 

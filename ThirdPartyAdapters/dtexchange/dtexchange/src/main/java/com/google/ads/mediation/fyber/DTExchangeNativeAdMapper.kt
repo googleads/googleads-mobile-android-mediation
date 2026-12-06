@@ -20,6 +20,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import com.fyber.inneractive.sdk.external.InneractiveAdManager
 import com.fyber.inneractive.sdk.external.InneractiveAdSpot
 import com.fyber.inneractive.sdk.external.InneractiveAdSpotManager
@@ -91,7 +92,7 @@ class DTExchangeNativeAdMapper(
             }
           }
         controller.setPrivacyIconPosition(
-          mapPrivacyIconPosition(mediationNativeAdConfiguration.nativeAdOptions.adChoicesPlacement)
+          mapPrivacyIconPosition(mediationNativeAdConfiguration.nativeAdOptions?.adChoicesPlacement)
         )
         addUnitController(controller)
         setRequestListener(
@@ -125,7 +126,7 @@ class DTExchangeNativeAdMapper(
       }
   }
 
-  private fun mapPrivacyIconPosition(adChoicesPlacement: Int): PrivacyIconPosition {
+  private fun mapPrivacyIconPosition(adChoicesPlacement: Int?): PrivacyIconPosition {
     return when (adChoicesPlacement) {
       NativeAdOptions.ADCHOICES_TOP_LEFT -> PrivacyIconPosition.TOP_LEFT
       NativeAdOptions.ADCHOICES_BOTTOM_RIGHT -> PrivacyIconPosition.BOTTOM_RIGHT
@@ -154,7 +155,7 @@ class DTExchangeNativeAdMapper(
     adContent?.registerViewsForInteraction(
       nativeAdView,
       adContent?.mediaView,
-      null,
+      clickableAssetViews[NativeAdAssetNames.ASSET_ICON] as? ImageView,
       clickableAssetViews.values,
     )
   }
