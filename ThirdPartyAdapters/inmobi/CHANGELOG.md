@@ -1,6 +1,6 @@
 ## InMobi Android Mediation Adapter Changelog
 
-#### Next Version
+#### Version 11.6.0.0 (In progress)
 - Removed legacy consumer ProGuard rules from the adapter.
 
 #### Version 11.5.1.0
