@@ -11,19 +11,18 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
 package com.google.ads.mediation.bidmachine
 
-import android.content.Context
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.MediationUtils
+import io.bidmachine.BMError
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 
-/**
- * A wrapper class for [MediationUtils].
- *
- * This wrapper lets us mock [MediationUtils] for unit tests since directly calling [MediationUtils]
- * doesn't work in robolectric.
- */
-class MediationUtilsWrapper {
-  fun findClosestSize(context: Context, adSize: AdSize, potentials: List<AdSize>) =
-    MediationUtils.findClosestSize(context, adSize, potentials)
+/** [BMError] has no public constructor, so tests use a mock with the given [code] and [message]. */
+internal fun createBMError(
+  code: Int = BMError.NO_CONTENT,
+  message: String = "testBMErrorMessage",
+): BMError = mock {
+  on { this.code } doReturn code
+  on { this.message } doReturn message
 }
