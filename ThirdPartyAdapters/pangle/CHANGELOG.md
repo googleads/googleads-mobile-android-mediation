@@ -1,5 +1,7 @@
 ## Pangle Android Mediation Adapter Changelog
 
+#### Version 8.5.0.2.0 (In progress)
+
 #### Version 8.4.0.6.0
 - Verified compatibility with Pangle SDK version 8.4.0.6.
 

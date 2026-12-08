@@ -10,7 +10,7 @@ ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "Pangle"
     // String property to store version name.
-    stringVersion = "8.4.0.6.0"
+    stringVersion = "8.5.0.2.0"
     // String property to store group id.
     stringGroupId = "com.google.ads.mediation"
     // Jacoco version to generate code coverage data
@@ -23,7 +23,7 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 33
-        versionCode 804000600
+        versionCode 805000200
         versionName stringVersion
         buildConfigField('String', 'ADAPTER_VERSION', "\"${stringVersion}\"")
     }
@@ -121,7 +121,7 @@ dependencies {
     // unless GMA NextGen SDK upgrades its min Kotlin version.
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.0'
 
-    implementation 'com.pangle.global:pag-sdk:8.4.0.6'
+    implementation 'com.pangle.global:pag-sdk:8.5.0.2'
     implementation 'androidx.annotation:annotation:1.5.0'
     implementation 'com.google.ads.mediation:common:1.1.0'
     // Check for a 'useNextGenGma' flag to use the next generation GMA SDK.
