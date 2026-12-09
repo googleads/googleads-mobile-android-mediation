@@ -42,6 +42,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import sg.bigo.ads.ad.banner.BigoAdView
@@ -154,22 +155,23 @@ class BigoBannerAdTest {
   }
 
   @Test
-  fun loadAd_invokesSetAdLoaderListenerSetAdInteractorListenerAndLoadAd() {
+  fun loadAd_invokesSetAdLoadListenerAndLoadAd() {
     bigoBannerAd.loadAd(TEST_VERSION_STRING)
 
     assertThat(bigoBannerAd.view).isEqualTo(mockBigoAdView)
 
     inOrder(mockBigoAdView) {
       verify(mockBigoAdView).setAdLoadListener(bigoBannerAd)
-      verify(mockBigoAdView).setAdInteractionListener(bigoBannerAd)
       verify(mockBigoAdView).loadAd(mockBannerAdRequest, TEST_VERSION_STRING)
     }
+    verify(mockBigoAdView, never()).setAdInteractionListener(any())
   }
 
   @Test
-  fun onAdLoaded_invokesOnSuccess() {
+  fun onAdLoaded_setsListenerAndInvokesOnSuccess() {
     bigoBannerAd.onAdLoaded(mockBigoAdView)
 
+    verify(mockBigoAdView).setAdInteractionListener(bigoBannerAd)
     assertThat(adLoadCallback).hasSucceededWith(bigoBannerAd)
   }
 

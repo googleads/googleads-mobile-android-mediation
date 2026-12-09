@@ -56,7 +56,6 @@ private constructor(
     val adRequest =
       BigoFactory.delegate.createBannerAdRequest(bidResponse, slotId, adSize, watermark)
     adView.setAdLoadListener(this)
-    adView.setAdInteractionListener(this)
     adView.loadAd(adRequest, versionString)
   }
 
@@ -70,6 +69,7 @@ private constructor(
   }
 
   override fun onAdLoaded(bigoAdView: BigoAdView) {
+    bigoAdView.setAdInteractionListener(this)
     bannerAdCallback = mediationAdLoadCallback.onSuccess(this)
   }
 

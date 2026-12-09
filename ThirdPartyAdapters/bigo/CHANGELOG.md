@@ -1,5 +1,9 @@
 ## Bigo Android Mediation Adapter Changelog
 
+#### Next Version
+- Fixed banner ad interaction callbacks (such as clicks) by setting the
+  interaction listener after the ad loads.
+
 #### Version 6.2.0.2 (In progress)
 - Added waterfall support for banner, interstitial, rewarded, rewarded
   interstitial, native, and app open ads.
