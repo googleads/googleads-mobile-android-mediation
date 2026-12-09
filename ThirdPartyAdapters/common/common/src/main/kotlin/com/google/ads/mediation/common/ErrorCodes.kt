@@ -35,6 +35,17 @@ object ErrorCodes {
    */
   const val ERROR_CODE_AGE_RESTRICTED = 132
 
+  /** The running OS version is below the minimum supported by the adapter. */
+  const val ERROR_CODE_UNSUPPORTED_OS_VERSION = 133
+
+  /**
+   * The 3P SDK failed to initialize.
+   *
+   * This error code is reported with the common error domain if the 3P SDK doesn't report an error
+   * code.
+   */
+  const val ERROR_CODE_SDK_INITIALIZATION_FAILURE = 134
+
   /** The domain for error codes defined in the common library. */
   const val COMMON_MEDIATION_ERROR_DOMAIN = "com.google.ads.mediation.common"
 }
