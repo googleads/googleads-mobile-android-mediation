@@ -1,5 +1,9 @@
 ## Mintegral Android Mediation Adapter Changelog
 
+#### Next Version
+
+- Updated the SDK initialization failure error to use the adapter error domain.
+
 #### Version 17.2.31.0 (In progress)
 
 #### Version 17.2.21.0
