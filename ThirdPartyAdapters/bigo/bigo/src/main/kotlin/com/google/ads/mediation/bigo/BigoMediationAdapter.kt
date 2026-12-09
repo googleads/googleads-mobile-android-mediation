@@ -17,12 +17,8 @@ package com.google.ads.mediation.bigo
 import android.content.Context
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import com.google.ads.mediation.common.AgeRestrictedTreatmentUtils
 import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.MobileAds.getRequestConfiguration
-import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.VersionInfo
 import com.google.android.gms.ads.mediation.InitializationCompleteCallback
 import com.google.android.gms.ads.mediation.MediationAdLoadCallback
@@ -46,8 +42,6 @@ import com.google.android.gms.ads.mediation.rtb.RtbAdapter
 import com.google.android.gms.ads.mediation.rtb.RtbSignalData
 import com.google.android.gms.ads.mediation.rtb.SignalCallbacks
 import sg.bigo.ads.BigoAdSdk
-import sg.bigo.ads.ConsentOptions
-import sg.bigo.ads.api.AdConfig
 
 /**
  * Bigo Adapter for GMA SDK used to initialize and load ads from the Bigo SDK. This class should not
@@ -152,11 +146,7 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
       Log.w(TAG, message)
     }
 
-    configureBigoPrivacy(context)
-
-    val adConfig = AdConfig.Builder().setAppId(appId).build()
-
-    BigoAdSdk.initialize(context, adConfig) {
+    BigoUtils.initializeBigoSdk(context, appId) {
       initializationCompleteCallback.onInitializationSucceeded()
     }
   }
@@ -166,34 +156,106 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     callback.onSuccess(bidToken ?: "")
   }
 
+  override fun loadBannerAd(
+    mediationBannerAdConfiguration: MediationBannerAdConfiguration,
+    callback: MediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback>,
+  ) {
+    BigoBannerAd.newInstance(
+        mediationBannerAdConfiguration,
+        callback,
+        mediationUtils,
+        isRtb = false,
+      )
+      .onSuccess { ad ->
+        bannerAd = ad
+        BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+          mediationBannerAdConfiguration.context,
+          mediationBannerAdConfiguration.serverParameters,
+          onReady = { ad.loadAd(versionString) },
+          onFailure = callback::onFailure,
+        )
+      }
+  }
+
   override fun loadRtbBannerAd(
     mediationBannerAdConfiguration: MediationBannerAdConfiguration,
     callback: MediationAdLoadCallback<MediationBannerAd, MediationBannerAdCallback>,
   ) {
-    BigoBannerAd.newInstance(mediationBannerAdConfiguration, callback, mediationUtils).onSuccess {
-      bannerAd = it
-      bannerAd.loadAd(versionString)
-    }
+    BigoBannerAd.newInstance(mediationBannerAdConfiguration, callback, mediationUtils, isRtb = true)
+      .onSuccess {
+        bannerAd = it
+        it.loadAd(versionString)
+      }
+  }
+
+  override fun loadInterstitialAd(
+    mediationInterstitialAdConfiguration: MediationInterstitialAdConfiguration,
+    callback: MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
+  ) {
+    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback, isRtb = false)
+      .onSuccess { ad ->
+        interstitialAd = ad
+        BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+          mediationInterstitialAdConfiguration.context,
+          mediationInterstitialAdConfiguration.serverParameters,
+          onReady = { ad.loadAd(versionString) },
+          onFailure = callback::onFailure,
+        )
+      }
   }
 
   override fun loadRtbInterstitialAd(
     mediationInterstitialAdConfiguration: MediationInterstitialAdConfiguration,
     callback: MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
   ) {
-    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback).onSuccess {
-      interstitialAd = it
-      interstitialAd.loadAd(versionString)
-    }
+    BigoInterstitialAd.newInstance(mediationInterstitialAdConfiguration, callback, isRtb = true)
+      .onSuccess {
+        interstitialAd = it
+        it.loadAd(versionString)
+      }
+  }
+
+  override fun loadRewardedAd(
+    mediationRewardedAdConfiguration: MediationRewardedAdConfiguration,
+    callback: MediationAdLoadCallback<MediationRewardedAd, MediationRewardedAdCallback>,
+  ) {
+    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback, isRtb = false)
+      .onSuccess { ad ->
+        rewardedAd = ad
+        BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+          mediationRewardedAdConfiguration.context,
+          mediationRewardedAdConfiguration.serverParameters,
+          onReady = { ad.loadAd(versionString) },
+          onFailure = callback::onFailure,
+        )
+      }
   }
 
   override fun loadRtbRewardedAd(
     mediationRewardedAdConfiguration: MediationRewardedAdConfiguration,
     callback: MediationAdLoadCallback<MediationRewardedAd, MediationRewardedAdCallback>,
   ) {
-    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback).onSuccess {
+    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback, isRtb = true).onSuccess {
       rewardedAd = it
-      rewardedAd.loadAd(versionString)
+      it.loadAd(versionString)
     }
+  }
+
+  override fun loadRewardedInterstitialAd(
+    mediationRewardedAdConfiguration: MediationRewardedAdConfiguration,
+    callback: MediationAdLoadCallback<MediationRewardedAd, MediationRewardedAdCallback>,
+  ) {
+    // Reuses Rewarded Ads
+    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback, isRtb = false)
+      .onSuccess { ad ->
+        rewardedInterstitialAd = ad
+        BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+          mediationRewardedAdConfiguration.context,
+          mediationRewardedAdConfiguration.serverParameters,
+          onReady = { ad.loadAd(versionString) },
+          onFailure = callback::onFailure,
+        )
+      }
   }
 
   override fun loadRtbRewardedInterstitialAd(
@@ -201,9 +263,25 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     callback: MediationAdLoadCallback<MediationRewardedAd, MediationRewardedAdCallback>,
   ) {
     // Reuses Rewarded Ads
-    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback).onSuccess {
+    BigoRewardedAd.newInstance(mediationRewardedAdConfiguration, callback, isRtb = true).onSuccess {
       rewardedInterstitialAd = it
-      rewardedInterstitialAd.loadAd(versionString)
+      it.loadAd(versionString)
+    }
+  }
+
+  override fun loadNativeAdMapper(
+    mediationNativeAdConfiguration: MediationNativeAdConfiguration,
+    callback: MediationAdLoadCallback<NativeAdMapper, MediationNativeAdCallback>,
+  ) {
+    BigoNativeAd.newInstance(mediationNativeAdConfiguration, callback, isRtb = false).onSuccess { ad
+      ->
+      nativeAd = ad
+      BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+        mediationNativeAdConfiguration.context,
+        mediationNativeAdConfiguration.serverParameters,
+        onReady = { ad.loadAd(versionString) },
+        onFailure = callback::onFailure,
+      )
     }
   }
 
@@ -211,9 +289,25 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     mediationNativeAdConfiguration: MediationNativeAdConfiguration,
     callback: MediationAdLoadCallback<NativeAdMapper, MediationNativeAdCallback>,
   ) {
-    BigoNativeAd.newInstance(mediationNativeAdConfiguration, callback).onSuccess {
+    BigoNativeAd.newInstance(mediationNativeAdConfiguration, callback, isRtb = true).onSuccess {
       nativeAd = it
-      nativeAd.loadAd(versionString)
+      it.loadAd(versionString)
+    }
+  }
+
+  override fun loadAppOpenAd(
+    mediationAppOpenAdConfiguration: MediationAppOpenAdConfiguration,
+    callback: MediationAdLoadCallback<MediationAppOpenAd, MediationAppOpenAdCallback>,
+  ) {
+    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback, isRtb = false).onSuccess {
+      ad ->
+      appOpenAd = ad
+      BigoUtils.prepareBigoSdkForWaterfallAdLoad(
+        mediationAppOpenAdConfiguration.context,
+        mediationAppOpenAdConfiguration.serverParameters,
+        onReady = { ad.loadAd(versionString) },
+        onFailure = callback::onFailure,
+      )
     }
   }
 
@@ -221,31 +315,9 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     mediationAppOpenAdConfiguration: MediationAppOpenAdConfiguration,
     callback: MediationAdLoadCallback<MediationAppOpenAd, MediationAppOpenAdCallback>,
   ) {
-    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback).onSuccess {
+    BigoAppOpenAd.newInstance(mediationAppOpenAdConfiguration, callback, isRtb = true).onSuccess {
       appOpenAd = it
-      appOpenAd.loadAd(versionString)
-    }
-  }
-
-  private fun configureBigoPrivacy(context: Context) {
-    val tagForChildDirected = getRequestConfiguration().tagForChildDirectedTreatment
-    val tagForUnderAgeOfConsent = getRequestConfiguration().tagForUnderAgeOfConsent
-    val isAgeRestrictedTreatmentChild =
-      AgeRestrictedTreatmentUtils.runtimeGmaSdkSupportsChildAgeRestrictedTreatment() &&
-        getRequestConfiguration().ageRestrictedTreatment == AgeRestrictedTreatment.CHILD
-    if (
-      tagForChildDirected == RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE ||
-        tagForUnderAgeOfConsent == RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE ||
-        isAgeRestrictedTreatmentChild
-    ) {
-      // A value of "true" indicates that the user is not a child under 13 years old, and a value of
-      // "false" indicates that the user is a child under 13 years old.
-      BigoAdSdk.setUserConsent(context, ConsentOptions.COPPA, false)
-    } else if (
-      tagForChildDirected == RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE ||
-        tagForUnderAgeOfConsent == RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_FALSE
-    ) {
-      BigoAdSdk.setUserConsent(context, ConsentOptions.COPPA, true)
+      it.loadAd(versionString)
     }
   }
 
@@ -261,5 +333,8 @@ constructor(val mediationUtils: MediationUtilsWrapper = MediationUtilsWrapper())
     const val ERROR_MSG_MISSING_SLOT_ID = "Missing or empty Bigo Slot Id"
     const val ERROR_CODE_MISSING_APP_ID = 102
     const val ERROR_MSG_MISSING_APP_ID = "App Id to initialize Bigo SDK is empty or missing."
+    const val ERROR_CODE_INVALID_BANNER_SIZE = 103
+    const val ERROR_MSG_INVALID_BANNER_SIZE =
+      "The requested banner size does not match any of Bigo's supported banner sizes."
   }
 }

@@ -26,6 +26,7 @@ import com.google.ads.mediation.adaptertestkit.assertThat
 import com.google.ads.mediation.adaptertestkit.createMediationAppOpenAdConfiguration
 import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.SDK_ERROR_DOMAIN
 import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.SLOT_ID_KEY
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationAppOpenAd
 import com.google.android.gms.ads.mediation.MediationAppOpenAdCallback
 import com.google.common.truth.Truth.assertThat
@@ -37,7 +38,8 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
-import sg.bigo.ads.api.AdError
+import org.mockito.kotlin.whenever
+import sg.bigo.ads.api.AdError as BigoAdError
 import sg.bigo.ads.api.SplashAd
 import sg.bigo.ads.api.SplashAdRequest
 
@@ -71,7 +73,31 @@ class BigoAppOpenAdTest {
         watermark = TEST_WATERMARK,
       )
     BigoFactory.delegate = mockBigoFactory
-    BigoAppOpenAd.newInstance(adConfiguration, adLoadCallback).onSuccess { bigoAppOpenAd = it }
+    BigoAppOpenAd.newInstance(adConfiguration, adLoadCallback, isRtb = true).onSuccess {
+      bigoAppOpenAd = it
+    }
+  }
+
+  @Test
+  fun loadAd_waterfall_createsAdRequestWithoutBidResponseAndWatermark() {
+    val waterfallAdRequest = mock<SplashAdRequest>()
+    whenever(mockBigoFactory.createSplashAdRequest(eq(null), eq(TEST_SLOT_ID), eq(null)))
+      .thenReturn(waterfallAdRequest)
+    val waterfallAdConfiguration =
+      createMediationAppOpenAdConfiguration(
+        context = context,
+        bidResponse = TEST_BID_RESPONSE,
+        serverParameters = bundleOf(SLOT_ID_KEY to TEST_SLOT_ID),
+        watermark = TEST_WATERMARK,
+      )
+    lateinit var waterfallAd: BigoAppOpenAd
+    BigoAppOpenAd.newInstance(waterfallAdConfiguration, adLoadCallback, isRtb = false).onSuccess {
+      waterfallAd = it
+    }
+
+    waterfallAd.loadAd(TEST_VERSION_STRING)
+
+    verify(mockSplashAdLoader).loadAd(waterfallAdRequest)
   }
 
   @Test
@@ -96,9 +122,9 @@ class BigoAppOpenAdTest {
 
   @Test
   fun onError_invokesOnFailure() {
-    val expectedAdError = BigoUtils.getGmaAdError(TEST_ERROR_CODE, TEST_ERROR_MSG, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(TEST_ERROR_CODE, TEST_ERROR_MSG, SDK_ERROR_DOMAIN)
 
-    bigoAppOpenAd.onError(AdError(TEST_ERROR_CODE, TEST_ERROR_MSG))
+    bigoAppOpenAd.onError(BigoAdError(TEST_ERROR_CODE, TEST_ERROR_MSG))
 
     assertThat(adLoadCallback).hasFailedWith(expectedAdError)
   }
@@ -115,10 +141,10 @@ class BigoAppOpenAdTest {
 
   @Test
   fun onAdError_invokesOnAdFailedToShow() {
-    val expectedAdError = BigoUtils.getGmaAdError(TEST_ERROR_CODE, TEST_ERROR_MSG, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(TEST_ERROR_CODE, TEST_ERROR_MSG, SDK_ERROR_DOMAIN)
     bigoAppOpenAd.onAdLoaded(mock())
 
-    bigoAppOpenAd.onAdError(AdError(TEST_ERROR_CODE, TEST_ERROR_MSG))
+    bigoAppOpenAd.onAdError(BigoAdError(TEST_ERROR_CODE, TEST_ERROR_MSG))
 
     assertThat(appOpenAdCallback.isFailedToShow).isTrue()
     assertThat(appOpenAdCallback.adFailedToShowError).isEqualTo(expectedAdError)

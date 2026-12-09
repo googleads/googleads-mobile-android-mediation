@@ -20,12 +20,12 @@ import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.ERROR_CODE_M
 import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.ERROR_MSG_MISSING_SLOT_ID
 import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.SDK_ERROR_DOMAIN
 import com.google.ads.mediation.bigo.BigoMediationAdapter.Companion.SLOT_ID_KEY
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationAdLoadCallback
 import com.google.android.gms.ads.mediation.MediationInterstitialAd
 import com.google.android.gms.ads.mediation.MediationInterstitialAdCallback
 import com.google.android.gms.ads.mediation.MediationInterstitialAdConfiguration
-import java.lang.IllegalArgumentException
-import sg.bigo.ads.api.AdError
+import sg.bigo.ads.api.AdError as BigoAdError
 import sg.bigo.ads.api.AdInteractionListener
 import sg.bigo.ads.api.AdLoadListener
 import sg.bigo.ads.api.InterstitialAd
@@ -38,9 +38,9 @@ class BigoInterstitialAd
 private constructor(
   private val mediationAdLoadCallback:
     MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
-  private val bidResponse: String,
+  private val bidResponse: String?,
   private val slotId: String,
-  private val watermark: String,
+  private val watermark: String?,
 ) : MediationInterstitialAd, AdLoadListener<InterstitialAd>, AdInteractionListener {
 
   private var interstitialAdCallback: MediationInterstitialAdCallback? = null
@@ -57,8 +57,8 @@ private constructor(
     interstitialAd?.show()
   }
 
-  override fun onError(adError: AdError) {
-    val gmaAdError = BigoUtils.getGmaAdError(adError.code, adError.message, SDK_ERROR_DOMAIN)
+  override fun onError(adError: BigoAdError) {
+    val gmaAdError = AdError(adError.code, adError.message, SDK_ERROR_DOMAIN)
     mediationAdLoadCallback.onFailure(gmaAdError)
   }
 
@@ -68,8 +68,8 @@ private constructor(
     interstitialAdCallback = mediationAdLoadCallback.onSuccess(this)
   }
 
-  override fun onAdError(adError: AdError) {
-    val gmaAdError = BigoUtils.getGmaAdError(adError.code, adError.message, SDK_ERROR_DOMAIN)
+  override fun onAdError(adError: BigoAdError) {
+    val gmaAdError = AdError(adError.code, adError.message, SDK_ERROR_DOMAIN)
     interstitialAdCallback?.onAdFailedToShow(gmaAdError)
   }
 
@@ -91,23 +91,24 @@ private constructor(
   }
 
   companion object {
+    /**
+     * Creates a [BigoInterstitialAd]. Set [isRtb] to `true` for bidding ad loads and `false` for
+     * waterfall ad loads. Waterfall ad requests don't include a bid response or watermark.
+     */
     fun newInstance(
       mediationInterstitialAdConfiguration: MediationInterstitialAdConfiguration,
       mediationAdLoadCallback:
         MediationAdLoadCallback<MediationInterstitialAd, MediationInterstitialAdCallback>,
+      isRtb: Boolean,
     ): Result<BigoInterstitialAd> {
       val serverParameters = mediationInterstitialAdConfiguration.serverParameters
-      val bidResponse = mediationInterstitialAdConfiguration.bidResponse
+      val bidResponse = mediationInterstitialAdConfiguration.bidResponse.takeIf { isRtb }
       val slotId = serverParameters.getString(SLOT_ID_KEY)
-      val watermark = mediationInterstitialAdConfiguration.watermark
+      val watermark = mediationInterstitialAdConfiguration.watermark.takeIf { isRtb }
 
       if (slotId.isNullOrEmpty()) {
         val gmaAdError =
-          BigoUtils.getGmaAdError(
-            ERROR_CODE_MISSING_SLOT_ID,
-            ERROR_MSG_MISSING_SLOT_ID,
-            ADAPTER_ERROR_DOMAIN,
-          )
+          AdError(ERROR_CODE_MISSING_SLOT_ID, ERROR_MSG_MISSING_SLOT_ID, ADAPTER_ERROR_DOMAIN)
         mediationAdLoadCallback.onFailure(gmaAdError)
         return Result.failure(IllegalArgumentException(gmaAdError.toString()))
       }

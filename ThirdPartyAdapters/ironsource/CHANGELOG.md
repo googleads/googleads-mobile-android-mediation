@@ -1,5 +1,13 @@
 ## IronSource Android Mediation Adapter Changelog
 
+#### Version 9.8.0.0
+- Verified compatibility with ironSource SDK version 9.8.0.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.6.0.
+- IronSource SDK version 9.8.0.
+
 #### Version 9.7.0.0
 - Updated `collectSignals()` to invoke `onFailure()` with error code 108 when
   the ironSource SDK returns null or empty bidding signals.

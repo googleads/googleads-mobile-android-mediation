@@ -1,5 +1,9 @@
 ## LINE Android Mediation Adapter Changelog
 
+#### Version 3.2.0.1 (In progress)
+
+- Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
+- Sets mediation info on `AdSlotConfig` for waterfall ad requests.
 #### Version 3.2.0.0
 - Verified compatibility with FiveAd SDK version 3.2.0.0.
 
