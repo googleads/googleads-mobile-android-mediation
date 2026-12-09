@@ -1,0 +1,65 @@
+/**
+ * Gradle convention plugins shared by the mediation adapters.
+ *
+ * Adapters include this build from their settings.gradle:
+ *
+ *     pluginManagement {
+ *         includeBuild('../build-logic')
+ *     }
+ *
+ * Run the plugin tests with `./gradlew :build-logic:test` from an adapter
+ * that includes this build. The tests build a sample adapter with Gradle
+ * TestKit, so they need the Android SDK (`ANDROID_HOME`) and network access.
+ * Use `-PtestAgpVersion=<version>` to run them against another AGP version.
+ */
+plugins {
+    id 'java-gradle-plugin'
+}
+
+java {
+    // Match the JDK version required by the adapters' Android Gradle Plugin.
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+// AGP version that the plugin tests build the sample adapter with.
+def testAgpVersion = providers.gradleProperty('testAgpVersion').getOrElse('8.2.2')
+
+configurations {
+    // AGP is a `compileOnly` dependency, so it's added to the classpath that
+    // TestKit injects into the sample adapter build next to the plugin.
+    testAgpClasspath
+}
+
+dependencies {
+    // Compile against the AGP API only. At runtime, the plugin uses the AGP
+    // version that the adapter puts on its own build classpath, so each
+    // adapter keeps choosing its own AGP version.
+    compileOnly 'com.android.tools.build:gradle-api:8.2.2'
+
+    testAgpClasspath "com.android.tools.build:gradle:${testAgpVersion}"
+
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'com.google.truth:truth:1.1.5'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('pluginUnderTestMetadata') {
+    pluginClasspath.from(configurations.testAgpClasspath)
+}
+
+tasks.named('test', Test) {
+    testLogging {
+        events 'PASSED', 'SKIPPED', 'FAILED'
+        exceptionFormat = 'full'
+    }
+}
+
+gradlePlugin {
+    plugins {
+        adapterPublishing {
+            id = 'com.google.ads.mediation.adapter-publishing'
+            implementationClass = 'com.google.ads.mediation.gradle.AdapterPublishingPlugin'
+        }
+    }
+}

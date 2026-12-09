@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       adapters_to_test: ${{ steps.filter.outputs.adapters_to_test }}
+      build_logic: ${{ steps.filter.outputs.build_logic }}
       example: ${{ steps.filter.outputs.example }}
     steps:
       - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
@@ -66,15 +67,22 @@ jobs:
             echo "example=false" >> $GITHUB_OUTPUT
           fi
 
-          # 2. Discover and filter adapters
-          NON_ADAPTERS="adaptertestkit common prerelease"
+          # 2. Check if the shared Gradle convention plugins (or the workflows) changed
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || echo "$CHANGED_FILES" | grep -q -E "^ThirdPartyAdapters/build-logic/|^\.github/workflows/"; then
+            echo "build_logic=true" >> $GITHUB_OUTPUT
+          else
+            echo "build_logic=false" >> $GITHUB_OUTPUT
+          fi
+
+          # 3. Discover and filter adapters
+          NON_ADAPTERS="adaptertestkit build-logic common prerelease"
           # TODO(b/519896882): Remove these directories once they are cleaned up on GitHub.
           DEPRECATED_ADAPTERS="adcolony fyber nend tapjoy vungle"
           ADAPTERS=$(ls -d ThirdPartyAdapters/*/ | sed 's/ThirdPartyAdapters\///' | sed 's/\///')
 
           # Check for global changes (common utilities, workflow files themselves, or manual dispatch)
           TEST_ALL=false
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || echo "$CHANGED_FILES" | grep -q -E "^ThirdPartyAdapters/(common|adaptertestkit)/|^\.github/workflows/"; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || echo "$CHANGED_FILES" | grep -q -E "^ThirdPartyAdapters/(common|adaptertestkit|build-logic)/|^\.github/workflows/"; then
             TEST_ALL=true
           fi
 
@@ -168,6 +176,33 @@ jobs:
           gradle wrapper --gradle-version $GRADLE_VERSION
           ./gradlew test --scan
 
+  test-build-logic:
+    needs: check-paths
+    if: ${{ needs.check-paths.outputs.build_logic == 'true' }}
+    name: Test Gradle Convention Plugins
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Plugin Tests
+        env:
+          # build-logic has no Gradle wrapper of its own, so use the Gradle
+          # version that the adapters use.
+          GRADLE_VERSION: '8.5'
+        run: |
+          cd ThirdPartyAdapters/build-logic/
+          GRADLE_MAJOR_VERSION="${GRADLE_VERSION%%.*}"
+          brew install gradle@$GRADLE_MAJOR_VERSION
+          brew link gradle@$GRADLE_MAJOR_VERSION
+          gradle wrapper --gradle-version $GRADLE_VERSION
+          ./gradlew test --scan
+
   Build:
     needs: check-paths
     if: ${{ needs.check-paths.outputs.example == 'true' }}
@@ -193,7 +228,7 @@ jobs:
           ./gradlew build -P includeSnippets=true
 
   all-checks-passed:
-    needs: [check-paths, test-adapters, Build]
+    needs: [check-paths, test-adapters, test-build-logic, Build]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -202,6 +237,7 @@ jobs:
           CHECK_PATHS_RESULT: ${{ needs.check-paths.result }}
           BUILD_RESULT: ${{ needs.Build.result }}
           TEST_ADAPTERS_RESULT: ${{ needs.test-adapters.result }}
+          TEST_BUILD_LOGIC_RESULT: ${{ needs.test-build-logic.result }}
         run: |
           if [[ "$CHECK_PATHS_RESULT" == "failure" || "$CHECK_PATHS_RESULT" == "cancelled" ]]; then
             echo "check-paths failed or was cancelled."
@@ -213,6 +249,10 @@ jobs:
           fi
           if [[ "$TEST_ADAPTERS_RESULT" == "failure" || "$TEST_ADAPTERS_RESULT" == "cancelled" ]]; then
             echo "test-adapters failed or was cancelled."
+            exit 1
+          fi
+          if [[ "$TEST_BUILD_LOGIC_RESULT" == "failure" || "$TEST_BUILD_LOGIC_RESULT" == "cancelled" ]]; then
+            echo "test-build-logic failed or was cancelled."
             exit 1
           fi
           echo "All checks completed successfully or were skipped."
