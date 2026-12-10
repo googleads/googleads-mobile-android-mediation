@@ -20,6 +20,8 @@ import androidx.annotation.VisibleForTesting
 import com.adsurge.adn.ads.AdSurgeAdError
 import com.adsurge.adn.managers.AdSurgeAdSdk
 import com.adsurge.adn.managers.OnStartListener
+import com.google.ads.mediation.common.ErrorCodes
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.VersionInfo
 import com.google.android.gms.ads.mediation.InitializationCompleteCallback
@@ -98,9 +100,10 @@ class AdSurgeMediationAdapter : RtbAdapter() {
         .toSet()
     if (applicationIds.isEmpty()) {
       initializationCompleteCallback.onInitializationFailed(
-        AdSurgeUtils.createAdapterError(
-          AdSurgeUtils.ERROR_INVALID_SERVER_PARAMETERS,
+        AdError(
+          ErrorCodes.ERROR_CODE_INVALID_APP_KEY,
           "Missing or invalid application_id.",
+          ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN,
         )
       )
       return

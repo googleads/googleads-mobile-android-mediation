@@ -23,6 +23,7 @@ import com.google.ads.mediation.adaptertestkit.FakeInitializationCompleteCallbac
 import com.google.ads.mediation.adaptertestkit.FakeSignalCallbacks
 import com.google.ads.mediation.adaptertestkit.assertGetSdkVersion
 import com.google.ads.mediation.adaptertestkit.assertGetVersionInfo
+import com.google.ads.mediation.common.ErrorCodes
 import com.google.android.gms.ads.AdFormat
 import com.google.android.gms.ads.mediation.MediationConfiguration
 import com.google.android.gms.ads.mediation.rtb.RtbSignalData
@@ -123,11 +124,11 @@ class AdSurgeMediationAdapterTest {
 
     assertThat(initializationCallback.isInitializationFailed).isTrue()
     assertThat(initializationCallback.adError?.code)
-      .isEqualTo(AdSurgeUtils.ERROR_INVALID_SERVER_PARAMETERS)
+      .isEqualTo(ErrorCodes.ERROR_CODE_INVALID_APP_KEY)
     assertThat(initializationCallback.adError?.message)
       .contains("Missing or invalid application_id")
     assertThat(initializationCallback.adError?.domain)
-      .isEqualTo(AdSurgeMediationAdapter.ADAPTER_ERROR_DOMAIN)
+      .isEqualTo(ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN)
     assertThat(fakeSdkWrapper.initCallCount).isEqualTo(0)
   }
 
@@ -140,11 +141,11 @@ class AdSurgeMediationAdapterTest {
 
     assertThat(initializationCallback.isInitializationFailed).isTrue()
     assertThat(initializationCallback.adError?.code)
-      .isEqualTo(AdSurgeUtils.ERROR_INVALID_SERVER_PARAMETERS)
+      .isEqualTo(ErrorCodes.ERROR_CODE_INVALID_APP_KEY)
     assertThat(initializationCallback.adError?.message)
       .contains("Missing or invalid application_id")
     assertThat(initializationCallback.adError?.domain)
-      .isEqualTo(AdSurgeMediationAdapter.ADAPTER_ERROR_DOMAIN)
+      .isEqualTo(ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN)
     assertThat(fakeSdkWrapper.initCallCount).isEqualTo(0)
   }
 
@@ -157,11 +158,11 @@ class AdSurgeMediationAdapterTest {
 
     assertThat(initializationCallback.isInitializationFailed).isTrue()
     assertThat(initializationCallback.adError?.code)
-      .isEqualTo(AdSurgeUtils.ERROR_INVALID_SERVER_PARAMETERS)
+      .isEqualTo(ErrorCodes.ERROR_CODE_INVALID_APP_KEY)
     assertThat(initializationCallback.adError?.message)
       .contains("Missing or invalid application_id")
     assertThat(initializationCallback.adError?.domain)
-      .isEqualTo(AdSurgeMediationAdapter.ADAPTER_ERROR_DOMAIN)
+      .isEqualTo(ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN)
     assertThat(fakeSdkWrapper.initCallCount).isEqualTo(0)
   }
 

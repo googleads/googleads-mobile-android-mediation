@@ -1,5 +1,9 @@
 ## AdSurge Android Mediation Adapter Changelog
 
+#### Next Version
+
+- Updated the initialization failure error for missing or invalid `application_id` to use `ErrorCodes.ERROR_CODE_INVALID_APP_KEY` and `ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN`.
+
 #### Version 2.0.2.0
 - Verified compatibility with AdSurge SDK 2.0.2.
 
