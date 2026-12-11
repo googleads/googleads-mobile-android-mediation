@@ -28,7 +28,7 @@ import com.google.android.gms.ads.AdError;
 import com.inmobi.sdk.SdkInitializationListener;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class InMobiInitializer implements SdkInitializationListener {
 
@@ -62,9 +62,9 @@ public class InMobiInitializer implements SdkInitializationListener {
   @InitializationStatus
   int initializationStatus;
 
-
+  /** Pending listeners. Iteration uses a snapshot, so a concurrent add does not throw. */
   @VisibleForTesting
-  final ArrayList<Listener> listeners = new ArrayList<>();
+  final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
 
   private final InMobiSdkWrapper inMobiSdkWrapper;
 
@@ -88,7 +88,6 @@ public class InMobiInitializer implements SdkInitializationListener {
 
   public void init(@NonNull final Context context,
       @NonNull @Size(min = 32, max = 36) String accountID, @NonNull final Listener listener) {
-
     if (initializationStatus == INITIALIZED) {
       listener.onInitializeSuccess();
       return;
@@ -100,7 +99,6 @@ public class InMobiInitializer implements SdkInitializationListener {
     }
 
     initializationStatus = INITIALIZING;
-
     inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
   }
 
@@ -108,22 +106,28 @@ public class InMobiInitializer implements SdkInitializationListener {
   public void onInitializationComplete(@Nullable Error error) {
     if (error == null) {
       Log.d(TAG, "InMobi SDK initialized.");
-
       initializationStatus = INITIALIZED;
-      for (Listener initListener : listeners) {
-        initListener.onInitializeSuccess();
-      }
     } else {
       initializationStatus = UNINITIALIZED;
-
-      AdError initializationError =
-          InMobiConstants.createAdapterError(
-              ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
-      for (Listener initListener : listeners) {
-        initListener.onInitializeError(initializationError);
-      }
     }
+
+    // toArray() is a snapshot. Clear before callbacks so a listener added from a callback stays.
+    Listener[] listenersToNotify = listeners.toArray(new Listener[0]);
     listeners.clear();
+
+    if (error == null) {
+      for (Listener initListener : listenersToNotify) {
+        initListener.onInitializeSuccess();
+      }
+      return;
+    }
+
+    AdError initializationError =
+        InMobiConstants.createAdapterError(
+            ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
+    for (Listener initListener : listenersToNotify) {
+      initListener.onInitializeError(initializationError);
+    }
   }
 
   public interface Listener {
