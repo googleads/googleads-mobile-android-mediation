@@ -51,7 +51,7 @@ class InMobiInitializerTest {
     inMobiInitializer.init(context, accountId, initializationListener)
 
     verify(inMobiSdkWrapper, times(1)).init(eq(context), eq(accountId), any(), any())
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZING)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZING)
   }
 
   @Test
@@ -64,7 +64,7 @@ class InMobiInitializerTest {
 
     // init() method is not invoked on the InMobiSdkWrapper
     verify(inMobiSdkWrapper, times(0)).init(eq(context), eq(accountId), any(), any())
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZED)
   }
 
   @Test
@@ -77,7 +77,7 @@ class InMobiInitializerTest {
 
     // init() method is only invoked once on the InMobiSdkWrapper ie during the first call
     verify(inMobiSdkWrapper, times(1)).init(eq(context), eq(accountId), any(), any())
-    assertThat(inMobiInitializer.pendingInit.get().listeners).contains(initializationListener)
+    assertThat(inMobiInitializer.listeners).contains(initializationListener)
   }
 
   @Test
@@ -86,7 +86,7 @@ class InMobiInitializerTest {
     // Mimic InMobi SDK Initialization complete
     inMobiInitializer.onInitializationComplete(null)
 
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZED)
     verify(initializationListener).onInitializeSuccess()
   }
 
@@ -96,7 +96,7 @@ class InMobiInitializerTest {
     // Mimic InMobi SDK Initialization completed with Error
     inMobiInitializer.onInitializationComplete(Error())
 
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(UNINITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(UNINITIALIZED)
     val captor = argumentCaptor<AdError>()
     verify(initializationListener).onInitializeError(captor.capture())
     assertThat(captor.firstValue.code).isEqualTo(ERROR_INMOBI_FAILED_INITIALIZATION)
@@ -152,8 +152,8 @@ class InMobiInitializerTest {
     verify(inMobiSdkWrapper, times(2)).init(eq(context), eq(accountId), any(), any())
     verify(secondListener, never()).onInitializeError(any())
     verify(secondListener, never()).onInitializeSuccess()
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZING)
-    assertThat(inMobiInitializer.pendingInit.get().listeners).contains(secondListener)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZING)
+    assertThat(inMobiInitializer.listeners).contains(secondListener)
   }
 
   @Test
@@ -173,7 +173,7 @@ class InMobiInitializerTest {
 
     verify(secondListener).onInitializeSuccess()
     verify(inMobiSdkWrapper, times(1)).init(eq(context), eq(accountId), any(), any())
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZED)
   }
 
   @Test
@@ -184,7 +184,7 @@ class InMobiInitializerTest {
     inMobiInitializer.onInitializationComplete(null)
 
     verify(initializationListener, times(1)).onInitializeSuccess()
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(INITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZED)
   }
 
   @Test
@@ -195,7 +195,7 @@ class InMobiInitializerTest {
     inMobiInitializer.onInitializationComplete(Error("fail again"))
 
     verify(initializationListener, times(1)).onInitializeError(any())
-    assertThat(inMobiInitializer.pendingInit.get().status).isEqualTo(UNINITIALIZED)
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(UNINITIALIZED)
   }
 
   @Test
