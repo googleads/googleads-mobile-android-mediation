@@ -230,6 +230,56 @@ public final class AdapterPublishingPluginTest {
   }
 
   @Test
+  public void packageDistribution_doesNotRunCleanAndSucceedsInParallel() throws Exception {
+    writeAdapterBuildFile(REQUIRED_PROPERTIES);
+
+    BuildResult result = runner("packageDistribution", "--parallel").build();
+
+    assertThat(result.task(":" + ADAPTER_MODULE + ":clean")).isNull();
+    assertThat(result.task(":" + ADAPTER_MODULE + ":build")).isNotNull();
+    assertThat(result.task(":" + ADAPTER_MODULE + ":cleanDistributionStaging")).isNotNull();
+    assertThat(
+            result
+                .task(
+                    ":"
+                        + ADAPTER_MODULE
+                        + ":publishAdapterPublicationsPublicationToDistributionStagingRepository")
+                .getOutcome())
+        .isEqualTo(TaskOutcome.SUCCESS);
+    assertThat(result.task(":" + ADAPTER_MODULE + ":packageDistribution").getOutcome())
+        .isEqualTo(TaskOutcome.SUCCESS);
+
+    Map<String, byte[]> entries = readZip("TestNetworkAndroidAdapter-" + VERSION + ".zip");
+    String prefix = ADAPTER_MODULE + "-" + VERSION;
+    assertThat(entries.keySet())
+        .containsExactly(
+            prefix + ".aar", prefix + "-sources.jar", prefix + ".pom", prefix + ".module");
+  }
+
+  @Test
+  public void packageDistribution_cleansStaleArtifactsFromStagingDirectory() throws Exception {
+    writeAdapterBuildFile(REQUIRED_PROPERTIES);
+    writeFile(
+        ADAPTER_MODULE
+            + "/build/distributionStaging/"
+            + GROUP_ID.replace('.', '/')
+            + "/"
+            + ADAPTER_MODULE
+            + "/"
+            + VERSION
+            + "/stale-0.0.1.aar",
+        "stale");
+
+    runner("packageDistribution").build();
+
+    Map<String, byte[]> entries = readZip("TestNetworkAndroidAdapter-" + VERSION + ".zip");
+    String prefix = ADAPTER_MODULE + "-" + VERSION;
+    assertThat(entries.keySet())
+        .containsExactly(
+            prefix + ".aar", prefix + "-sources.jar", prefix + ".pom", prefix + ".module");
+  }
+
+  @Test
   public void missingRequiredProperty_failsWithClearMessage() throws Exception {
     writeAdapterBuildFile(
         """

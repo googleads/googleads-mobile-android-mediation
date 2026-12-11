@@ -39,7 +39,7 @@ plugins {
 ### com.google.ads.mediation.adapter-publishing
 
 Defines the tasks that publish and package an adapter for redistribution: the
-`adapterPublications` Maven publication, `copyArtifactsForDistribution` and
+`adapterPublications` Maven publication, `cleanDistributionStaging` and
 `packageDistribution`.
 
 See the class comment in
