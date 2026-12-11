@@ -1,6 +1,12 @@
 ## Liftoff Monetize Android Mediation Adapter Changelog
 
-#### Version 7.8.1.0 (In progress)
+#### Version 7.8.1.0
+- Verified compatibility with Vungle SDK 7.8.1.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Vungle SDK version 7.8.1.
 
 #### Version 7.8.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
