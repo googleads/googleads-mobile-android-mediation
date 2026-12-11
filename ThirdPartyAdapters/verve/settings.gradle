@@ -1,4 +1,6 @@
 pluginManagement {
+    // Shared Gradle convention plugins for the adapters.
+    includeBuild('../build-logic')
     repositories {
         google()
         mavenCentral()
