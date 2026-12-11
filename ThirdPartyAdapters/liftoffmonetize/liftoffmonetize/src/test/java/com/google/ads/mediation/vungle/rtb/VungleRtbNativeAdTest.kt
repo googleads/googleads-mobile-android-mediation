@@ -1,6 +1,8 @@
 package com.google.ads.mediation.vungle.rtb
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -39,6 +41,7 @@ import com.vungle.ads.internal.protos.Sdk.SDKError
 import com.vungle.ads.internal.ui.view.MediaView
 import com.vungle.ads.nativead.NativeVideoListener
 import com.vungle.ads.nativead.NativeVideoOptions
+import java.io.File
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -154,6 +157,61 @@ class VungleRtbNativeAdTest {
     adapterRtbNativeAd.onAdLoaded(vungleNativeAd)
 
     assertThat(adapterRtbNativeAd.icon).isNull()
+  }
+
+  @Test
+  fun onAdLoaded_whenAppIconFileExists_decodesIconDrawable() {
+    val iconFile = File.createTempFile("vungle_test_icon", ".png", context.cacheDir)
+    try {
+      val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+      iconFile.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      val iconUrl = "file://${iconFile.absolutePath}"
+      whenever(vungleNativeAd.getAppIcon()) doReturn iconUrl
+      Mockito.mockStatic(VungleInitializer::class.java).use {
+        whenever(VungleInitializer.getInstance()) doReturn vungleInitializer
+        adapterRtbNativeAd.render(mediationNativeAdConfiguration)
+      }
+
+      adapterRtbNativeAd.onAdLoaded(vungleNativeAd)
+
+      val adIcon = adapterRtbNativeAd.icon
+      assertThat(adIcon.drawable).isInstanceOf(BitmapDrawable::class.java)
+      assertThat(adIcon.uri.toString()).isEqualTo(iconUrl)
+    } finally {
+      iconFile.delete()
+    }
+  }
+
+  @Test
+  fun onAdLoaded_whenReturnUrlsForImageAssetsIsTrue_doesNotDecodeIconDrawable() {
+    val iconFile = File.createTempFile("vungle_test_icon", ".png", context.cacheDir)
+    try {
+      val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+      iconFile.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      val iconUrl = "file://${iconFile.absolutePath}"
+      whenever(vungleNativeAd.getAppIcon()) doReturn iconUrl
+      val nativeAdOptions = NativeAdOptions.Builder().setReturnUrlsForImageAssets(true).build()
+      val adConfiguration =
+        createMediationNativeAdConfiguration(
+          context = context,
+          serverParameters =
+            bundleOf(KEY_APP_ID to TEST_APP_ID, KEY_PLACEMENT_ID to TEST_PLACEMENT_ID),
+          bidResponse = TEST_BID_RESPONSE,
+        )
+      whenever(adConfiguration.nativeAdOptions) doReturn nativeAdOptions
+      Mockito.mockStatic(VungleInitializer::class.java).use {
+        whenever(VungleInitializer.getInstance()) doReturn vungleInitializer
+        adapterRtbNativeAd.render(adConfiguration)
+      }
+
+      adapterRtbNativeAd.onAdLoaded(vungleNativeAd)
+
+      val adIcon = adapterRtbNativeAd.icon
+      assertThat(adIcon.drawable).isNull()
+      assertThat(adIcon.uri.toString()).isEqualTo(iconUrl)
+    } finally {
+      iconFile.delete()
+    }
   }
 
   @Test
@@ -469,7 +527,12 @@ class VungleRtbNativeAdTest {
     adapterRtbNativeAd.trackViews(containerView, clickableAssets, emptyMap())
 
     verify(vungleNativeAd)
-      .registerViewForInteraction(eq(overlayView), any(), eq(iconView), eq(listOf(iconView)))
+      .registerViewForInteraction(
+        eq(overlayView),
+        any(),
+        /* iconView = */ eq(null),
+        eq(listOf(iconView)),
+      )
   }
 
   @Test

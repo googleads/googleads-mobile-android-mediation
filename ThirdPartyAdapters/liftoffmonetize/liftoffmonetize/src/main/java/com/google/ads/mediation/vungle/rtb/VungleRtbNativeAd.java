@@ -31,8 +31,8 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.google.ads.mediation.vungle.VungleFactory;
 import com.google.ads.mediation.vungle.VungleInitializer;
 import com.google.ads.mediation.vungle.VungleMediationAdapter;
@@ -52,6 +52,7 @@ import com.vungle.ads.VungleError;
 import com.vungle.ads.internal.ui.view.MediaView;
 import com.vungle.ads.nativead.NativeVideoListener;
 import com.vungle.ads.nativead.NativeVideoOptions;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -63,6 +64,8 @@ import java.util.Map;
  */
 public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAdListener {
 
+  private static final String FILE_SCHEME = "file://";
+
   private final MediationAdLoadCallback<UnifiedNativeAdMapper, MediationNativeAdCallback>
       adLoadCallback;
   private MediationNativeAdCallback nativeAdCallback;
@@ -70,6 +73,7 @@ public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAd
   private NativeAd nativeAd;
   private MediaView mediaView;
   private String adMarkup;
+  private boolean shouldReturnUrlsForImageAssets;
 
   private final VungleFactory vungleFactory;
 
@@ -84,6 +88,7 @@ public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAd
     Bundle serverParameters = adConfiguration.getServerParameters();
     NativeAdOptions nativeAdOptions = adConfiguration.getNativeAdOptions();
     VideoOptions googleVideoOptions = nativeAdOptions.getVideoOptions();
+    shouldReturnUrlsForImageAssets = nativeAdOptions.shouldReturnUrlsForImageAssets();
     final Context context = adConfiguration.getContext();
 
     String appID = serverParameters.getString(KEY_APP_ID);
@@ -243,30 +248,20 @@ public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAd
       return;
     }
 
-    View iconView = null;
     ArrayList<View> assetViews = new ArrayList<>();
     for (Map.Entry<String, View> clickableAssets : clickableAssetViews.entrySet()) {
       assetViews.add(clickableAssets.getValue());
 
-      if (clickableAssets.getKey().equals(NativeAdAssetNames.ASSET_ICON)) {
-        iconView = clickableAssets.getValue();
-      } else if (clickableAssets.getKey().equals(NativeAdAssetNames.ASSET_MEDIA_VIDEO)) {
+      if (clickableAssets.getKey().equals(NativeAdAssetNames.ASSET_MEDIA_VIDEO)) {
         // enable liftoff mediaView clickable if Google MediaView click is enabled.
         assetViews.add(mediaView);
       }
     }
 
-    ImageView iconImageView = null;
-    if (iconView instanceof ImageView) {
-      iconImageView = (ImageView) iconView;
-    } else {
-      Log.d(
-          TAG,
-          "The view to display a Vungle native icon image is not a type of ImageView, "
-              + "so it can't be registered for click events.");
-    }
+    // Pass null for adIconView so Liftoff's unregisterView() does not recycle or clear a reused
+    // publisher ImageView (b/594712286).
     nativeAd.registerViewForInteraction(
-        (FrameLayout) overlayView, mediaView, iconImageView, assetViews);
+        (FrameLayout) overlayView, mediaView, /* adIconView= */ null, assetViews);
   }
 
   @Override
@@ -320,8 +315,15 @@ public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAd
         });
 
     String iconUrl = nativeAd.getAppIcon();
-    if (!TextUtils.isEmpty(iconUrl) && iconUrl.startsWith("file://")) {
-      setIcon(new VungleNativeMappedImage(Uri.parse(iconUrl)));
+    if (!TextUtils.isEmpty(iconUrl) && iconUrl.startsWith(FILE_SCHEME)) {
+      Drawable iconDrawable = null;
+      if (!shouldReturnUrlsForImageAssets) {
+        String iconPath = iconUrl.substring(FILE_SCHEME.length());
+        if (new File(iconPath).isFile()) {
+          iconDrawable = Drawable.createFromPath(iconPath);
+        }
+      }
+      setIcon(new VungleNativeMappedImage(Uri.parse(iconUrl), iconDrawable));
     }
 
     setMediaContentAspectRatio(nativeAd.getMediaAspectRatio());
@@ -334,15 +336,18 @@ public class VungleRtbNativeAd extends UnifiedNativeAdMapper implements NativeAd
 
   private static class VungleNativeMappedImage extends Image {
 
-    private Uri imageUri;
+    private final Uri imageUri;
+    @Nullable private final Drawable drawable;
 
-    public VungleNativeMappedImage(Uri imageUrl) {
+    public VungleNativeMappedImage(Uri imageUrl, @Nullable Drawable drawable) {
       this.imageUri = imageUrl;
+      this.drawable = drawable;
     }
 
+    @Nullable
     @Override
     public Drawable getDrawable() {
-      return null;
+      return drawable;
     }
 
     @Override
