@@ -7,7 +7,7 @@ import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeMediationBannerAdCallback
 import com.google.ads.mediation.adaptertestkit.assertThat
 import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
-import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
+import com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.mediation.MediationBannerAd
@@ -117,7 +117,7 @@ class UnityMediationBannerAdTest {
     unityMediationBannerAd.onBannerFailedToLoad(bannerView, bannerErrorInfo)
 
     val errorCode: Int = getMediationErrorCode(bannerErrorInfo)
-    val expectedAdError = AdError(errorCode, bannerErrorInfo.errorMessage, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(errorCode, bannerErrorInfo.errorMessage, ADAPTER_ERROR_DOMAIN)
     assertThat(bannerAdLoadCallback).hasFailedWith(expectedAdError)
   }
 

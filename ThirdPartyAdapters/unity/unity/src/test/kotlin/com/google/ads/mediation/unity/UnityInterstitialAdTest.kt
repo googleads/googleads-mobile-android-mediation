@@ -8,7 +8,7 @@ import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeMediationInterstitialAdCallback
 import com.google.ads.mediation.adaptertestkit.assertThat
 import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
-import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
+import com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationInterstitialAd
 import com.google.android.gms.ads.mediation.MediationInterstitialAdCallback
@@ -79,7 +79,7 @@ class UnityInterstitialAdTest {
     unityInterstitialAd.onUnityAdsFailedToLoad(PLACEMENT_ID, unityAdsLoadError, ERROR_MESSAGE)
 
     val errorCode = getMediationErrorCode(unityAdsLoadError)
-    val expectedAdError = AdError(errorCode, ERROR_MESSAGE, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(errorCode, ERROR_MESSAGE, ADAPTER_ERROR_DOMAIN)
     assertThat(interstitialAdLoadCallback).hasFailedWith(expectedAdError)
   }
 
@@ -126,7 +126,7 @@ class UnityInterstitialAdTest {
       AdError(
         getMediationErrorCode(UnityAdsShowError.INTERNAL_ERROR),
         ERROR_MESSAGE,
-        SDK_ERROR_DOMAIN,
+        ADAPTER_ERROR_DOMAIN,
       )
     assertThat(interstitialAdCallback.isFailedToShow).isTrue()
     assertThat(interstitialAdCallback.adFailedToShowError).isEqualTo(expectedAdError)

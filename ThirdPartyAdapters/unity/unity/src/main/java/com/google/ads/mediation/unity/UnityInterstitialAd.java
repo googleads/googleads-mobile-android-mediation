@@ -1,6 +1,8 @@
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createLoadError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createShowError;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_INVALID_SERVER_PARAMETERS;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_MISSING_PARAMETERS;
@@ -85,7 +87,7 @@ public class UnityInterstitialAd
   public void onUnityAdsFailedToLoad(String placementId, UnityAdsLoadError error, String message) {
     this.placementId = placementId;
 
-    AdError loadError = createSDKError(error, message);
+    AdError loadError = createLoadError(error, message);
     Log.w(UnityMediationAdapter.TAG, loadError.toString());
     adLoadCallback.onFailure(loadError);
   }
@@ -140,7 +142,7 @@ public class UnityInterstitialAd
   @Override
   public void onUnityAdsShowFailure(String placementId, UnityAdsShowError error, String message) {
     // Unity Ads ad failed to show.
-    AdError adError = createSDKError(error, message);
+    AdError adError = createShowError(error, message);
     Log.w(UnityMediationAdapter.TAG, adError.toString());
 
     if (interstitialAdCallback != null) {
@@ -192,7 +194,8 @@ public class UnityInterstitialAd
               String errorMessage) {
             String adErrorMessage =
                 String.format(ERROR_MSG_INTERSTITIAL_INITIALIZATION_FAILED, gameId, errorMessage);
-            AdError adError = createSDKError(unityAdsInitializationError, adErrorMessage);
+            AdError adError =
+                createInitializationError(unityAdsInitializationError, adErrorMessage);
             Log.w(UnityMediationAdapter.TAG, adError.toString());
 
             adLoadCallback.onFailure(adError);
