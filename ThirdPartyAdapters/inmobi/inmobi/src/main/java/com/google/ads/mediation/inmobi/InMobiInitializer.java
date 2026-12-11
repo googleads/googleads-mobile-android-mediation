@@ -107,25 +107,21 @@ public class InMobiInitializer implements SdkInitializationListener {
     if (error == null) {
       Log.d(TAG, "InMobi SDK initialized.");
       initializationStatus = INITIALIZED;
-    } else {
-      initializationStatus = UNINITIALIZED;
-    }
-
-    // toArray() is a snapshot. Clear before callbacks so a listener added from a callback stays.
-    Listener[] listenersToNotify = listeners.toArray(new Listener[0]);
-    listeners.clear();
-
-    if (error == null) {
-      for (Listener initListener : listenersToNotify) {
+      // The for-each walks a snapshot. Remove before the callback so a listener registered
+      // from that callback stays in the list.
+      for (Listener initListener : listeners) {
+        listeners.remove(initListener);
         initListener.onInitializeSuccess();
       }
       return;
     }
 
+    initializationStatus = UNINITIALIZED;
     AdError initializationError =
         InMobiConstants.createAdapterError(
             ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
-    for (Listener initListener : listenersToNotify) {
+    for (Listener initListener : listeners) {
+      listeners.remove(initListener);
       initListener.onInitializeError(initializationError);
     }
   }
