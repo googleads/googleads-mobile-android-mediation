@@ -1,7 +1,13 @@
 ## InMobi Android Mediation Adapter Changelog
 
-#### Version 11.6.0.0 (In progress)
+#### Version 11.6.0.0
 - Removed legacy consumer ProGuard rules from the adapter.
+- Verified compatibility with InMobi Kotlin SDK version 11.6.0.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- InMobi Kotlin SDK version 11.6.0.
 
 #### Version 11.5.1.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
