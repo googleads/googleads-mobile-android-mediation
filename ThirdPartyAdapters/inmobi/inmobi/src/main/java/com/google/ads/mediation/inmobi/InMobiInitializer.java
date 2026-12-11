@@ -92,26 +92,26 @@ public class InMobiInitializer implements SdkInitializationListener {
 
   public void init(@NonNull final Context context,
       @NonNull @Size(min = 32, max = 36) String accountID, @NonNull final Listener listener) {
-    boolean invokeSuccessImmediately = false;
-    boolean startSdkInitialization = false;
+    // Status observed under the lock. Re-reading the field after the lock is too late: the thread
+    // that moves UNINITIALIZED to INITIALIZING and a thread that only joins both then see
+    // INITIALIZING.
+    @InitializationStatus int statusWhenRequested;
     synchronized (listeners) {
-      if (initializationStatus == INITIALIZED) {
-        invokeSuccessImmediately = true;
-      } else {
+      statusWhenRequested = initializationStatus;
+      if (statusWhenRequested != INITIALIZED) {
         listeners.add(listener);
-        if (initializationStatus != INITIALIZING) {
+        if (statusWhenRequested == UNINITIALIZED) {
           initializationStatus = INITIALIZING;
-          startSdkInitialization = true;
         }
       }
     }
 
     // Callbacks and the SDK call run outside the lock. A listener can call init() again.
-    if (invokeSuccessImmediately) {
+    if (statusWhenRequested == INITIALIZED) {
       listener.onInitializeSuccess();
       return;
     }
-    if (startSdkInitialization) {
+    if (statusWhenRequested == UNINITIALIZED) {
       inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
     }
   }
