@@ -28,7 +28,8 @@ import com.google.android.gms.ads.AdError;
 import com.inmobi.sdk.SdkInitializationListener;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class InMobiInitializer implements SdkInitializationListener {
 
@@ -59,21 +60,18 @@ public class InMobiInitializer implements SdkInitializationListener {
   public static final int INITIALIZED = 2;
 
   /**
-   * Guarded by {@link #listeners}. {@code init()} runs on the thread that requests initialization,
-   * and {@code onInitializationComplete()} runs on the thread the InMobi SDK uses for the callback.
+   * Init state swapped with {@link AtomicReference#compareAndSet}. No thread blocks on a monitor.
+   * {@code generation} identifies one SDK init attempt so a late callback does not complete the
+   * next attempt.
    */
   @VisibleForTesting
-  @InitializationStatus
-  int initializationStatus;
-
-  /** Pending listeners. Also the lock for {@link #initializationStatus}. */
-  @VisibleForTesting
-  final ArrayList<Listener> listeners = new ArrayList<>();
+  final AtomicReference<PendingInit> pendingInit =
+      new AtomicReference<>(
+          new PendingInit(UNINITIALIZED, 0, new CopyOnWriteArrayList<Listener>()));
 
   private final InMobiSdkWrapper inMobiSdkWrapper;
 
   private InMobiInitializer() {
-    this.initializationStatus = UNINITIALIZED;
     this.inMobiSdkWrapper = new InMobiSdkWrapper();
   }
 
@@ -86,52 +84,62 @@ public class InMobiInitializer implements SdkInitializationListener {
 
   @VisibleForTesting
   InMobiInitializer(InMobiSdkWrapper inMobiSdkWrapper) {
-    this.initializationStatus = UNINITIALIZED;
     this.inMobiSdkWrapper = inMobiSdkWrapper;
   }
 
   public void init(@NonNull final Context context,
       @NonNull @Size(min = 32, max = 36) String accountID, @NonNull final Listener listener) {
-    // Status observed under the lock. Re-reading the field after the lock is too late: the thread
-    // that moves UNINITIALIZED to INITIALIZING and a thread that only joins both then see
-    // INITIALIZING.
-    @InitializationStatus int statusWhenRequested;
-    synchronized (listeners) {
-      statusWhenRequested = initializationStatus;
-      if (statusWhenRequested != INITIALIZED) {
-        listeners.add(listener);
-        if (statusWhenRequested == UNINITIALIZED) {
-          initializationStatus = INITIALIZING;
-        }
+    while (true) {
+      PendingInit current = pendingInit.get();
+      if (current.status == INITIALIZED) {
+        listener.onInitializeSuccess();
+        return;
       }
-    }
-
-    // Callbacks and the SDK call run outside the lock. A listener can call init() again.
-    if (statusWhenRequested == INITIALIZED) {
-      listener.onInitializeSuccess();
-      return;
-    }
-    if (statusWhenRequested == UNINITIALIZED) {
-      inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
+      boolean startInit = current.status == UNINITIALIZED;
+      PendingInit next = current.withAddedListener(listener, startInit);
+      if (pendingInit.compareAndSet(current, next)) {
+        if (startInit) {
+          inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
+        }
+        return;
+      }
     }
   }
 
   @Override
   public void onInitializationComplete(@Nullable Error error) {
-    // Snapshot under the lock. ArrayList's iterator throws ConcurrentModificationException if
-    // init() adds a listener during this walk, and clear() nulls slots that a racing iterator
-    // can return, which NPEs on the listener.
-    final ArrayList<Listener> listenersToNotify;
-    synchronized (listeners) {
-      initializationStatus = error == null ? INITIALIZED : UNINITIALIZED;
-      listenersToNotify = new ArrayList<>(listeners);
-      listeners.clear();
+    while (true) {
+      PendingInit current = pendingInit.get();
+      if (error != null && current.status != INITIALIZING) {
+        return;
+      }
+      if (error == null && current.status == INITIALIZED) {
+        return;
+      }
+      int generation = current.generation;
+      PendingInit next =
+          new PendingInit(
+              error == null ? INITIALIZED : UNINITIALIZED,
+              generation,
+              new CopyOnWriteArrayList<Listener>());
+      if (pendingInit.compareAndSet(current, next)) {
+        notifyListeners(current.listeners, error);
+        return;
+      }
+      if (pendingInit.get().generation != generation) {
+        return;
+      }
     }
+  }
 
+  private void notifyListeners(CopyOnWriteArrayList<Listener> listenersToNotify,
+      @Nullable Error error) {
     if (error == null) {
       Log.d(TAG, "InMobi SDK initialized.");
       for (Listener initListener : listenersToNotify) {
-        initListener.onInitializeSuccess();
+        if (initListener != null) {
+          initListener.onInitializeSuccess();
+        }
       }
       return;
     }
@@ -140,7 +148,32 @@ public class InMobiInitializer implements SdkInitializationListener {
         InMobiConstants.createAdapterError(
             ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
     for (Listener initListener : listenersToNotify) {
-      initListener.onInitializeError(initializationError);
+      if (initListener != null) {
+        initListener.onInitializeError(initializationError);
+      }
+    }
+  }
+
+  /** One published init attempt. Replaced wholesale so readers never block. */
+  static final class PendingInit {
+
+    @InitializationStatus final int status;
+    final int generation;
+    final CopyOnWriteArrayList<Listener> listeners;
+
+    PendingInit(
+        @InitializationStatus int status,
+        int generation,
+        CopyOnWriteArrayList<Listener> listeners) {
+      this.status = status;
+      this.generation = generation;
+      this.listeners = listeners;
+    }
+
+    PendingInit withAddedListener(Listener listener, boolean startInit) {
+      CopyOnWriteArrayList<Listener> copy = new CopyOnWriteArrayList<>(listeners);
+      copy.add(listener);
+      return new PendingInit(INITIALIZING, startInit ? generation + 1 : generation, copy);
     }
   }
 
