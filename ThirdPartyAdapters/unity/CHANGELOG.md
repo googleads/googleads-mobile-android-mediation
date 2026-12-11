@@ -2,6 +2,7 @@
 
 #### Next Version
 - Maps `AgeRestrictedTreatment` to Unity Ads SDK privacy settings.
+- Updated initialization, load, and show failure errors to use the adapter error domain.
 
 #### Version 4.22.0.0
 - Added `UnityMediationAdapter.setTestMode()` and `UnityMediationAdapter.isTestMode()` to allow enabling test mode on the Unity Ads SDK.

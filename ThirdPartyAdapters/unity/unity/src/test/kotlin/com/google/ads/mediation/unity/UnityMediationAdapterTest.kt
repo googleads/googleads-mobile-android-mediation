@@ -22,7 +22,6 @@ import com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_INVALID_SERVER
 import com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_INITIALIZATION_FAILURE
 import com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_MISSING_PARAMETERS
 import com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_TOKEN_GENERATION_FAILED
-import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
 import com.google.ads.mediation.unity.UnityMediationBannerAd.ERROR_MSG_INITIALIZATION_FAILED_FOR_GAME_ID
 import com.google.ads.mediation.unity.UnityMediationBannerAd.ERROR_MSG_NO_MATCHING_AD_SIZE
 import com.google.android.gms.ads.AdError
@@ -237,7 +236,7 @@ class UnityMediationAdapterTest {
           UnityAdsInitializationError.INTERNAL_ERROR,
           TEST_ERROR_MESSAGE,
         ),
-        SDK_ERROR_DOMAIN,
+        ADAPTER_ERROR_DOMAIN,
       )
 
     unityMediationAdapter.initialize(
@@ -701,7 +700,7 @@ class UnityMediationAdapterTest {
       AdError(
         errorCode,
         ERROR_MSG_INITIALIZATION_FAILED_FOR_GAME_ID.format(TEST_GAME_ID, TEST_ERROR_MESSAGE),
-        SDK_ERROR_DOMAIN,
+        ADAPTER_ERROR_DOMAIN,
       )
 
     unityMediationAdapter.loadBannerAd(
@@ -897,7 +896,7 @@ class UnityMediationAdapterTest {
       AdError(
         errorCode,
         ERROR_MSG_INTERSTITIAL_INITIALIZATION_FAILED.format(TEST_GAME_ID, TEST_ERROR_MESSAGE),
-        SDK_ERROR_DOMAIN,
+        ADAPTER_ERROR_DOMAIN,
       )
 
     unityMediationAdapter.loadInterstitialAd(
@@ -1063,7 +1062,7 @@ class UnityMediationAdapterTest {
       AdError(
         errorCode,
         ERROR_MSG_INTERSTITIAL_INITIALIZATION_FAILED.format(TEST_GAME_ID, TEST_ERROR_MESSAGE),
-        SDK_ERROR_DOMAIN,
+        ADAPTER_ERROR_DOMAIN,
       )
 
     unityMediationAdapter.loadRewardedAd(

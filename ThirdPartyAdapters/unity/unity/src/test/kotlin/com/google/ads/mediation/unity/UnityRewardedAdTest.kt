@@ -8,7 +8,7 @@ import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
 import com.google.ads.mediation.adaptertestkit.FakeMediationRewardedAdCallback
 import com.google.ads.mediation.adaptertestkit.assertThat
 import com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode
-import com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN
+import com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationRewardedAd
 import com.google.android.gms.ads.mediation.MediationRewardedAdCallback
@@ -76,7 +76,7 @@ class UnityRewardedAdTest {
   fun onUnityAdsFailedToLoad_invokesOnFailure() {
     val unityAdsLoadError = UnityAdsLoadError.NO_FILL
     val errorCode = getMediationErrorCode(unityAdsLoadError)
-    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, ADAPTER_ERROR_DOMAIN)
 
     unityRewardedAd.unityLoadListener.onUnityAdsFailedToLoad(
       TEST_PLACEMENT_ID,
@@ -167,7 +167,7 @@ class UnityRewardedAdTest {
   fun onUnityAdsShowFailure_invokesOnAdFailedToShow() {
     val unityAdsShowError = UnityAdsShowError.INTERNAL_ERROR
     val errorCode = getMediationErrorCode(unityAdsShowError)
-    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, SDK_ERROR_DOMAIN)
+    val expectedAdError = AdError(errorCode, TEST_ERROR_MESSAGE, ADAPTER_ERROR_DOMAIN)
     unityRewardedAd.unityLoadListener.onUnityAdsAdLoaded(TEST_PLACEMENT_ID)
 
     unityRewardedAd.unityShowListener.onUnityAdsShowFailure(
