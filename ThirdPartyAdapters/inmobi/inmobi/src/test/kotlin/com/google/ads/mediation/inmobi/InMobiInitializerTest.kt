@@ -10,6 +10,9 @@ import com.google.ads.mediation.inmobi.InMobiInitializer.UNINITIALIZED
 import com.google.android.gms.ads.AdError
 import com.google.common.truth.Truth.assertThat
 import java.lang.Error
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +20,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 
@@ -128,6 +132,91 @@ class InMobiInitializerTest {
     assertThat(captor.firstValue.code).isEqualTo(ERROR_INMOBI_FAILED_INITIALIZATION)
     verify(enqueuedInitializationListener).onInitializeError(captor.capture())
     assertThat(captor.firstValue.code).isEqualTo(ERROR_INMOBI_FAILED_INITIALIZATION)
+  }
+
+  @Test
+  fun onInitializationComplete_withError_survivesListenerThatStartsAnotherInit() {
+    val secondListener = mock<InMobiInitializer.Listener>()
+    val firstListener =
+      object : InMobiInitializer.Listener {
+        override fun onInitializeSuccess() {}
+
+        override fun onInitializeError(error: AdError) {
+          inMobiInitializer.init(context, accountId, secondListener)
+        }
+      }
+    inMobiInitializer.init(context, accountId, firstListener)
+
+    inMobiInitializer.onInitializationComplete(Error("init failed"))
+
+    verify(inMobiSdkWrapper, times(2)).init(eq(context), eq(accountId), any(), any())
+    verify(secondListener, never()).onInitializeError(any())
+    verify(secondListener, never()).onInitializeSuccess()
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZING)
+    assertThat(inMobiInitializer.listeners).contains(secondListener)
+  }
+
+  @Test
+  fun onInitializationComplete_withNullError_survivesListenerThatRequestsInitAgain() {
+    val secondListener = mock<InMobiInitializer.Listener>()
+    val firstListener =
+      object : InMobiInitializer.Listener {
+        override fun onInitializeSuccess() {
+          inMobiInitializer.init(context, accountId, secondListener)
+        }
+
+        override fun onInitializeError(error: AdError) {}
+      }
+    inMobiInitializer.init(context, accountId, firstListener)
+
+    inMobiInitializer.onInitializationComplete(null)
+
+    verify(secondListener).onInitializeSuccess()
+    verify(inMobiSdkWrapper, times(1)).init(eq(context), eq(accountId), any(), any())
+    assertThat(inMobiInitializer.initializationStatus).isEqualTo(INITIALIZED)
+  }
+
+  @Test
+  fun onInitializationComplete_concurrentWithInit_doesNotThrow() {
+    val errors = Collections.synchronizedList(mutableListOf<Throwable>())
+    val listener = mock<InMobiInitializer.Listener>()
+    inMobiInitializer.init(context, accountId, listener)
+
+    val ready = CountDownLatch(2)
+    val start = CountDownLatch(1)
+    val done = CountDownLatch(2)
+    val completer =
+      Thread {
+        ready.countDown()
+        start.await()
+        try {
+          repeat(50) { inMobiInitializer.onInitializationComplete(Error("fail")) }
+        } catch (throwable: Throwable) {
+          errors.add(throwable)
+        } finally {
+          done.countDown()
+        }
+      }
+    val initializer =
+      Thread {
+        ready.countDown()
+        start.await()
+        try {
+          repeat(50) { inMobiInitializer.init(context, accountId, listener) }
+        } catch (throwable: Throwable) {
+          errors.add(throwable)
+        } finally {
+          done.countDown()
+        }
+      }
+
+    completer.start()
+    initializer.start()
+    ready.await()
+    start.countDown()
+
+    assertThat(done.await(10, TimeUnit.SECONDS)).isTrue()
+    assertThat(errors).isEmpty()
   }
 
   companion object {

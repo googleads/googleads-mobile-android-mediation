@@ -58,11 +58,15 @@ public class InMobiInitializer implements SdkInitializationListener {
    */
   public static final int INITIALIZED = 2;
 
+  /**
+   * Guarded by {@link #listeners}. {@code init()} runs on the thread that requests initialization,
+   * and {@code onInitializationComplete()} runs on the thread the InMobi SDK uses for the callback.
+   */
   @VisibleForTesting
   @InitializationStatus
   int initializationStatus;
 
-
+  /** Pending listeners. Also the lock for {@link #initializationStatus}. */
   @VisibleForTesting
   final ArrayList<Listener> listeners = new ArrayList<>();
 
@@ -88,42 +92,56 @@ public class InMobiInitializer implements SdkInitializationListener {
 
   public void init(@NonNull final Context context,
       @NonNull @Size(min = 32, max = 36) String accountID, @NonNull final Listener listener) {
+    boolean invokeSuccessImmediately = false;
+    boolean startSdkInitialization = false;
+    synchronized (listeners) {
+      if (initializationStatus == INITIALIZED) {
+        invokeSuccessImmediately = true;
+      } else {
+        listeners.add(listener);
+        if (initializationStatus != INITIALIZING) {
+          initializationStatus = INITIALIZING;
+          startSdkInitialization = true;
+        }
+      }
+    }
 
-    if (initializationStatus == INITIALIZED) {
+    // Callbacks and the SDK call run outside the lock. A listener can call init() again.
+    if (invokeSuccessImmediately) {
       listener.onInitializeSuccess();
       return;
     }
-
-    listeners.add(listener);
-    if (initializationStatus == INITIALIZING) {
-      return;
+    if (startSdkInitialization) {
+      inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
     }
-
-    initializationStatus = INITIALIZING;
-
-    inMobiSdkWrapper.init(context, accountID, InMobiConsent.getConsentObj(), this);
   }
 
   @Override
   public void onInitializationComplete(@Nullable Error error) {
+    // Snapshot under the lock. ArrayList's iterator throws ConcurrentModificationException if
+    // init() adds a listener during this walk, and clear() nulls slots that a racing iterator
+    // can return, which NPEs on the listener.
+    final ArrayList<Listener> listenersToNotify;
+    synchronized (listeners) {
+      initializationStatus = error == null ? INITIALIZED : UNINITIALIZED;
+      listenersToNotify = new ArrayList<>(listeners);
+      listeners.clear();
+    }
+
     if (error == null) {
       Log.d(TAG, "InMobi SDK initialized.");
-
-      initializationStatus = INITIALIZED;
-      for (Listener initListener : listeners) {
+      for (Listener initListener : listenersToNotify) {
         initListener.onInitializeSuccess();
       }
-    } else {
-      initializationStatus = UNINITIALIZED;
-
-      AdError initializationError =
-          InMobiConstants.createAdapterError(
-              ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
-      for (Listener initListener : listeners) {
-        initListener.onInitializeError(initializationError);
-      }
+      return;
     }
-    listeners.clear();
+
+    AdError initializationError =
+        InMobiConstants.createAdapterError(
+            ERROR_INMOBI_FAILED_INITIALIZATION, error.getLocalizedMessage());
+    for (Listener initListener : listenersToNotify) {
+      initListener.onInitializeError(initializationError);
+    }
   }
 
   public interface Listener {
