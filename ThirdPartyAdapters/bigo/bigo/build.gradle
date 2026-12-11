@@ -12,7 +12,7 @@ ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "Bigo"
     // String property to store version name.
-    stringVersion = "6.2.0.2"
+    stringVersion = "6.3.0.0"
     // String property to store group id.
     stringGroupId = "com.google.ads.mediation"
     // Jacoco version to generate code coverage data
@@ -26,7 +26,7 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 33
-        versionCode 6020002
+        versionCode 6030000
         versionName stringVersion
         multiDexEnabled true
         buildConfigField('String', 'ADAPTER_VERSION', "\"${stringVersion}\"")
@@ -140,7 +140,7 @@ dependencies {
     } else {
         implementation 'com.google.android.gms:play-services-ads:25.5.0'
     }
-    implementation 'com.bigossp:bigo-ads:6.2.0'
+    implementation 'com.bigossp:bigo-ads:6.3.0'
 
     testImplementation 'androidx.test:core:1.7.0'
     testImplementation 'androidx.test.espresso:espresso-core:3.6.1'

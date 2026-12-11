@@ -1,6 +1,6 @@
 ## Bigo Android Mediation Adapter Changelog
 
-#### Next Version
+#### Version 6.3.0.0 (In progress)
 - Fixed banner ad interaction callbacks (such as clicks) by setting the
   interaction listener after the ad loads.
 
