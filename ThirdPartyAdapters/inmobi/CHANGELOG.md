@@ -1,5 +1,9 @@
 ## InMobi Android Mediation Adapter Changelog
 
+#### Next Version
+- Fixed a crash in `InMobiInitializer` when SDK initialization fails while another init request
+  updates the listener list.
+
 #### Version 11.6.0.0
 - Removed legacy consumer ProGuard rules from the adapter.
 - Verified compatibility with InMobi Kotlin SDK version 11.6.0.
