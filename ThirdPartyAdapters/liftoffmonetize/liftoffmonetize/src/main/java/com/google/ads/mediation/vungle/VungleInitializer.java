@@ -62,8 +62,10 @@ public class VungleInitializer implements InitializationListener {
 
     updateCoppaAndUnderageConsentStatus(MobileAds.getRequestConfiguration());
 
-    VungleSdkWrapper.delegate.init(context, appId, VungleInitializer.this);
+    // Register the listener before init(): the SDK can report a failure synchronously, and a
+    // listener added afterwards would miss it.
     initListeners.add(listener);
+    VungleSdkWrapper.delegate.init(context, appId, VungleInitializer.this);
   }
 
   @Override
