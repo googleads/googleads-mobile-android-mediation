@@ -14,7 +14,7 @@
 
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityMediationAdapter.SDK_ERROR_DOMAIN;
+import static com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.TAG;
 import static com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE;
 import static com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE;
@@ -82,9 +82,9 @@ public class UnityAdsAdapterUtils {
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
+  static AdError createInitializationError(
       @NonNull UnityAds.UnityAdsInitializationError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
+    return new AdError(getMediationErrorCode(unityAdsError), description, ADAPTER_ERROR_DOMAIN);
   }
 
   /**
@@ -95,9 +95,9 @@ public class UnityAdsAdapterUtils {
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
+  static AdError createLoadError(
       @NonNull UnityAds.UnityAdsLoadError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
+    return new AdError(getMediationErrorCode(unityAdsError), description, ADAPTER_ERROR_DOMAIN);
   }
 
   /**
@@ -108,21 +108,9 @@ public class UnityAdsAdapterUtils {
    * @return the {@link AdError} object.
    */
   @NonNull
-  static AdError createSDKError(
+  static AdError createShowError(
       @NonNull UnityAds.UnityAdsShowError unityAdsError, @NonNull String description) {
-    return createAdError(getMediationErrorCode(unityAdsError), description);
-  }
-
-  /**
-   * Creates an {@link AdError} object based on the specified error code and description
-   *
-   * @param errorCode the mediation error code.
-   * @param description the error message.
-   * @return the error.
-   */
-  @NonNull
-  static AdError createAdError(int errorCode, @NonNull String description) {
-    return new AdError(errorCode, description, SDK_ERROR_DOMAIN);
+    return new AdError(getMediationErrorCode(unityAdsError), description, ADAPTER_ERROR_DOMAIN);
   }
 
   /**

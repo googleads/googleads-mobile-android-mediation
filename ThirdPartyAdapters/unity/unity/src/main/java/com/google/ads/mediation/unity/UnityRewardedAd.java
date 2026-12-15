@@ -14,7 +14,9 @@
 
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createLoadError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createShowError;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_INVALID_SERVER_PARAMETERS;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_MISSING_PARAMETERS;
@@ -94,7 +96,7 @@ public class UnityRewardedAd implements MediationRewardedAd {
         public void onUnityAdsFailedToLoad(
             String placementId, UnityAdsLoadError error, String message) {
           UnityRewardedAd.this.placementId = placementId;
-          AdError adError = createSDKError(error, message);
+          AdError adError = createLoadError(error, message);
           Log.w(TAG, adError.toString());
           mediationAdLoadCallback.onFailure(adError);
         }
@@ -193,7 +195,7 @@ public class UnityRewardedAd implements MediationRewardedAd {
             String placementId, UnityAdsShowError error, String message) {
           // Unity Ads ad failed to show.
           if (mediationRewardedAdCallback != null) {
-            AdError adError = createSDKError(error, message);
+            AdError adError = createShowError(error, message);
             mediationRewardedAdCallback.onAdFailedToShow(adError);
           }
         }
@@ -240,7 +242,7 @@ public class UnityRewardedAd implements MediationRewardedAd {
           String.format(
               "Unity Ads initialization failed for game ID '%s' with error message: %s",
               gameId, errorMessage);
-      AdError adError = createSDKError(unityAdsInitializationError, adErrorMessage);
+      AdError adError = createInitializationError(unityAdsInitializationError, adErrorMessage);
       Log.w(TAG, adError.toString());
       mediationAdLoadCallback.onFailure(adError);
     }

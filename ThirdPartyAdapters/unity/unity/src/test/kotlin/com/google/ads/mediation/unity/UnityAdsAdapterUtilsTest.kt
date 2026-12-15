@@ -168,12 +168,35 @@ class UnityAdsAdapterUtilsTest {
   }
 
   @Test
-  fun createAdError_returnsAdErrorWithCorrectValues() {
-    val adError = UnityAdsAdapterUtils.createAdError(200, "Description")
+  fun createInitializationError_returnsAdErrorWithAdapterErrorDomain() {
+    val adError =
+      UnityAdsAdapterUtils.createInitializationError(
+        UnityAdsInitializationError.INTERNAL_ERROR,
+        "Description",
+      )
 
-    assertThat(adError.getCode()).isEqualTo(200)
+    assertThat(adError.getCode()).isEqualTo(301)
     assertThat(adError.getMessage()).isEqualTo("Description")
-    assertThat(adError.getDomain()).isEqualTo(UnityMediationAdapter.SDK_ERROR_DOMAIN)
+    assertThat(adError.getDomain()).isEqualTo(UnityMediationAdapter.ADAPTER_ERROR_DOMAIN)
+  }
+
+  @Test
+  fun createLoadError_returnsAdErrorWithAdapterErrorDomain() {
+    val adError = UnityAdsAdapterUtils.createLoadError(UnityAdsLoadError.NO_FILL, "Description")
+
+    assertThat(adError.getCode()).isEqualTo(404)
+    assertThat(adError.getMessage()).isEqualTo("Description")
+    assertThat(adError.getDomain()).isEqualTo(UnityMediationAdapter.ADAPTER_ERROR_DOMAIN)
+  }
+
+  @Test
+  fun createShowError_returnsAdErrorWithAdapterErrorDomain() {
+    val adError =
+      UnityAdsAdapterUtils.createShowError(UnityAdsShowError.INTERNAL_ERROR, "Description")
+
+    assertThat(adError.getCode()).isEqualTo(507)
+    assertThat(adError.getMessage()).isEqualTo("Description")
+    assertThat(adError.getDomain()).isEqualTo(UnityMediationAdapter.ADAPTER_ERROR_DOMAIN)
   }
 
   // region setUnityAdsPrivacy() Tests

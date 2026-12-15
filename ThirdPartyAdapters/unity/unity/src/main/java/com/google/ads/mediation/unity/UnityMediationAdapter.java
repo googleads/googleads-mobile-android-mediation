@@ -14,7 +14,7 @@
 
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
 import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.getAdFormat;
 
 import android.content.Context;
@@ -367,7 +367,7 @@ public class UnityMediationAdapter extends RtbAdapter {
               UnityAds.UnityAdsInitializationError unityAdsInitializationError,
               String errorMessage) {
             AdError adError =
-                createSDKError(
+                createInitializationError(
                     unityAdsInitializationError,
                     String.format(
                         ERROR_MSG_INITIALIZATION_FAILURE,

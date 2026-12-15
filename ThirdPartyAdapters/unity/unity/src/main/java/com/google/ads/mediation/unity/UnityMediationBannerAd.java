@@ -14,8 +14,7 @@
 
 package com.google.ads.mediation.unity;
 
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createAdError;
-import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createSDKError;
+import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.createInitializationError;
 import static com.google.ads.mediation.unity.UnityAdsAdapterUtils.getMediationErrorCode;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ADAPTER_ERROR_DOMAIN;
 import static com.google.ads.mediation.unity.UnityMediationAdapter.ERROR_MSG_MISSING_PARAMETERS;
@@ -119,7 +118,7 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
   @Override
   public void onBannerFailedToLoad(BannerView bannerView, BannerErrorInfo bannerErrorInfo) {
     int errorCode = getMediationErrorCode(bannerErrorInfo);
-    AdError loadError = createAdError(errorCode, bannerErrorInfo.errorMessage);
+    AdError loadError = new AdError(errorCode, bannerErrorInfo.errorMessage, ADAPTER_ERROR_DOMAIN);
     Log.w(UnityMediationAdapter.TAG, loadError.toString());
     mediationBannerAdLoadCallback.onFailure(loadError);
   }
@@ -225,7 +224,8 @@ public class UnityMediationBannerAd implements MediationBannerAd, BannerView.ILi
               String errorMessage) {
             String adErrorMessage =
                 String.format(ERROR_MSG_INITIALIZATION_FAILED_FOR_GAME_ID, gameId, errorMessage);
-            AdError adError = createSDKError(unityAdsInitializationError, adErrorMessage);
+            AdError adError =
+                createInitializationError(unityAdsInitializationError, adErrorMessage);
             Log.w(UnityMediationAdapter.TAG, adError.toString());
 
             mediationBannerAdLoadCallback.onFailure(adError);
