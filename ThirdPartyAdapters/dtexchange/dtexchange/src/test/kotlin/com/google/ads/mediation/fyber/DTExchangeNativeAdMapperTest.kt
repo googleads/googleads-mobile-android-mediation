@@ -31,6 +31,7 @@ import com.fyber.inneractive.sdk.external.NativeAdContent
 import com.fyber.inneractive.sdk.external.NativeAdView
 import com.fyber.inneractive.sdk.external.NativeAdUnitController
 import com.fyber.inneractive.sdk.external.NativeAdVideoContentController
+import com.fyber.inneractive.sdk.external.PrivacyIconPosition
 import com.fyber.inneractive.sdk.external.VideoContentListener
 import com.google.ads.mediation.adaptertestkit.AdapterTestKitConstants.TEST_BID_RESPONSE
 import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
@@ -41,6 +42,7 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationNativeAdCallback
 import com.google.android.gms.ads.mediation.NativeAdMapper
 import com.google.android.gms.ads.nativead.NativeAdAssetNames
+import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.common.truth.Truth.assertThat
 import kotlin.use
 import org.junit.After
@@ -51,12 +53,14 @@ import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -477,6 +481,87 @@ class DTExchangeNativeAdMapperTest {
   }
 
   @Test
+  fun loadAd_withAdChoicesPlacement_setsTheMatchingPrivacyIconPosition() {
+    val positionsByPlacement =
+      mapOf(
+        NativeAdOptions.ADCHOICES_TOP_LEFT to PrivacyIconPosition.TOP_LEFT,
+        NativeAdOptions.ADCHOICES_TOP_RIGHT to PrivacyIconPosition.TOP_RIGHT,
+        NativeAdOptions.ADCHOICES_BOTTOM_RIGHT to PrivacyIconPosition.BOTTOM_RIGHT,
+        NativeAdOptions.ADCHOICES_BOTTOM_LEFT to PrivacyIconPosition.BOTTOM_LEFT,
+      )
+    for ((placement, position) in positionsByPlacement) {
+      clearInvocations(mockNativeAdController)
+
+      loadAdWithNativeAdOptions(NativeAdOptions.Builder().setAdChoicesPlacement(placement).build())
+
+      verify(mockNativeAdController).setPrivacyIconPosition(position)
+    }
+  }
+
+  @Test
+  fun loadAd_withoutNativeAdOptions_setsTheDefaultBottomLeftPrivacyIconPosition() {
+    loadAdWithNativeAdOptions(null)
+
+    verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.BOTTOM_LEFT)
+  }
+
+  @Test
+  fun trackViews_calledAgain_reusesTheSameNativeAdView() {
+    val content =
+      mock<NativeAdContent> { on { appIcon } doReturn Uri.parse("https://www.TestURL.com") }
+    loadAdWithContent(content)
+    val containerView = FrameLayout(context)
+    val assetView = View(context)
+    containerView.addView(assetView)
+
+    dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+    dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+    val nativeAdViewCaptor = argumentCaptor<NativeAdView>()
+    verify(content, times(2))
+      .registerViewsForInteraction(nativeAdViewCaptor.capture(), anyOrNull(), anyOrNull(), any())
+    assertThat(nativeAdViewCaptor.secondValue).isSameInstanceAs(nativeAdViewCaptor.firstValue)
+    assertThat(containerView.childCount).isEqualTo(1)
+    assertThat(assetView.parent).isSameInstanceAs(nativeAdViewCaptor.firstValue)
+  }
+
+  @Test
+  fun trackViews_withoutMatchParentChildren_wrapsInAWrapContentNativeAdView() {
+    loadAdWithContent(mockContent)
+    val containerView = FrameLayout(context)
+    containerView.addView(
+      View(context),
+      FrameLayout.LayoutParams(
+        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+      ),
+    )
+
+    dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+    val wrapper = containerView.getChildAt(0)
+    assertThat(wrapper).isInstanceOf(NativeAdView::class.java)
+    assertThat(wrapper.layoutParams.width).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+    assertThat(wrapper.layoutParams.height).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+  }
+
+  @Test
+  fun trackViews_withAnAnimatingChild_endsItsTransitionAndMovesIt() {
+    loadAdWithContent(mockContent)
+    val containerView = FrameLayout(context)
+    val animatingView = View(context)
+    containerView.addView(animatingView)
+    // A view which is animating out keeps its parent after removeView, until its transition ends
+    containerView.startViewTransition(animatingView)
+
+    dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+    val wrapper = containerView.getChildAt(0)
+    assertThat(wrapper).isInstanceOf(NativeAdView::class.java)
+    assertThat(animatingView.parent).isSameInstanceAs(wrapper)
+  }
+
+  @Test
   fun mapNativeAd_withAllAssetsPopulated_mapsAssetsCorrectly() {
     val spiedMapper = spy(dtExchangeNativeAdMapper)
     val mockMediaView = mock<MediaView>()
@@ -587,6 +672,37 @@ class DTExchangeNativeAdMapperTest {
       dtExchangeNativeAdMapper.destroy()
 
       verify(mockAdSpot).destroy()
+    }
+  }
+
+  /** Loads an ad whose request succeeds with the given content */
+  private fun loadAdWithContent(content: NativeAdContent) {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mock<InneractiveAdViewUnitController>()
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), content)
+    }
+  }
+
+  /** Loads an ad with the given native ad options (null: the publisher set none) */
+  private fun loadAdWithNativeAdOptions(nativeAdOptions: NativeAdOptions?) {
+    val configuration =
+      createMediationNativeAdConfiguration(context = context, bidResponse = TEST_BID_RESPONSE)
+    whenever(configuration.nativeAdOptions).thenReturn(nativeAdOptions)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mock<InneractiveAdSpot>() }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      DTExchangeNativeAdMapper(nativeAdLoadCallback).loadAd(configuration)
     }
   }
 }
