@@ -1,5 +1,9 @@
 ## LINE Android Mediation Adapter Changelog
 
+#### Next Version
+
+- Fixed an issue where banner ads (such as anchored adaptive banners in landscape) could render taller than the publisher-requested ad size.
+
 #### Version 3.2.0.1
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Sets mediation info on `AdSlotConfig` for waterfall ad requests.

@@ -101,8 +101,8 @@ class LineMediationAdapterTest {
   private val fiveAdConfig = FiveAdConfig(TEST_APP_ID_1)
   private val mockFiveAdCustomLayout =
     mock<FiveAdCustomLayout> {
-      on { logicalWidth } doReturn AdSize.BANNER.width
-      on { logicalHeight } doReturn AdSize.BANNER.height
+      on { measuredWidth } doReturn AdSize.BANNER.getWidthInPixels(context)
+      on { measuredHeight } doReturn AdSize.BANNER.getHeightInPixels(context)
       on { context } doReturn context
     }
   private val mockFiveAdInterstitial = mock<FiveAdInterstitial>()
@@ -634,7 +634,7 @@ class LineMediationAdapterTest {
               mediationInfo?.name == "AdMob" &&
               mediationInfo?.version == BuildConfig.ADAPTER_VERSION
           },
-          eq(AdSize.BANNER.getWidthInPixels(context)),
+          eq(0),
           loadCallbackCaptor.capture(),
         )
     }
@@ -658,12 +658,7 @@ class LineMediationAdapterTest {
     lineMediationAdapter.loadBannerAd(mediationBannerAdConfiguration, bannerAdLoadCallback)
 
     val loadCallbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        any<AdSlotConfig>(),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        loadCallbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(any<AdSlotConfig>(), eq(0), loadCallbackCaptor.capture())
     loadCallbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).enableSound(true)
     assertThat(bannerAdLoadCallback).hasSucceeded()

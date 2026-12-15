@@ -17,7 +17,11 @@ package com.google.ads.mediation.line
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import com.five_corp.ad.AdLoader
 import com.five_corp.ad.BidData
 import com.five_corp.ad.FiveAdCustomLayout
@@ -50,7 +54,38 @@ private constructor(
 ) : MediationBannerAd, FiveAdCustomLayoutEventListener {
 
   private var mediationBannerAdCallback: MediationBannerAdCallback? = null
-  private lateinit var adView: FiveAdCustomLayout
+  private lateinit var bannerContainer: LineBannerContainer
+
+  private fun createBannerContainer(fiveAdCustomLayout: FiveAdCustomLayout): LineBannerContainer {
+    val context = fiveAdCustomLayout.context
+    val container =
+      LineBannerContainer(
+        context,
+        maxWidthPx = adSize.getWidthInPixels(context),
+        maxHeightPx = adSize.getHeightInPixels(context),
+      )
+    container.addView(
+      fiveAdCustomLayout,
+      FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        Gravity.CENTER,
+      ),
+    )
+    return container
+  }
+
+  private fun onBannerLoaded(
+    container: LineBannerContainer,
+    fiveAdCustomLayout: FiveAdCustomLayout,
+  ) {
+    bannerContainer = container
+    if (networkExtras != null) {
+      fiveAdCustomLayout.enableSound(networkExtras.getBoolean(KEY_ENABLE_AD_SOUND, false))
+    }
+    fiveAdCustomLayout.setEventListener(this)
+    mediationBannerAdCallback = mediationAdLoadCallback.onSuccess(this)
+  }
 
   fun loadAd(context: Context) {
     if (slotId.isNullOrEmpty()) {
@@ -78,19 +113,26 @@ private constructor(
       return
     }
     val slotConfig = LineInitializer.getAdSlotConfig(slotId)
-    // FiveAd SDK requires the size of the banner given in pixels.
+    // Pass width 0 so FiveAd fits the creative within LineBannerContainer's bounds while keeping
+    // its aspect ratio. Passing a non-zero width makes FiveAd size the banner as
+    // width / aspect ratio and ignore parent height constraints.
     adLoader.loadBannerAd(
       slotConfig,
-      adSize.getWidthInPixels(context),
+      /* width= */ 0,
       object : AdLoader.LoadBannerAdCallback {
         override fun onLoad(fiveAdCustomLayout: FiveAdCustomLayout) {
           Log.d(TAG, "Finished loading Line Banner Ad for slotId: ${fiveAdCustomLayout.slotId}")
+          val container = createBannerContainer(fiveAdCustomLayout)
+          container.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+          )
           // Transforming ad size from pixels to dips
           val density = fiveAdCustomLayout.context.resources.displayMetrics.density
           val returnedAdSize =
             AdSize(
-              (fiveAdCustomLayout.logicalWidth / density).roundToInt(),
-              (fiveAdCustomLayout.logicalHeight / density).roundToInt(),
+              (container.measuredWidth / density).roundToInt(),
+              (container.measuredHeight / density).roundToInt(),
             )
           Log.d(
             TAG,
@@ -107,8 +149,8 @@ private constructor(
               LineMediationAdapter.ERROR_MSG_MISMATCH_AD_SIZE.format(
                 adSize.width,
                 adSize.height,
-                fiveAdCustomLayout.logicalWidth,
-                fiveAdCustomLayout.logicalHeight,
+                returnedAdSize.width,
+                returnedAdSize.height,
               )
             Log.w(TAG, logMessage)
             val adError =
@@ -120,12 +162,7 @@ private constructor(
             mediationAdLoadCallback.onFailure(adError)
             return
           }
-          adView = fiveAdCustomLayout
-          if (networkExtras != null) {
-            adView.enableSound(networkExtras.getBoolean(KEY_ENABLE_AD_SOUND, false))
-          }
-          adView.setEventListener(this@LineBannerAd)
-          mediationBannerAdCallback = mediationAdLoadCallback.onSuccess(this@LineBannerAd)
+          onBannerLoaded(container, fiveAdCustomLayout)
         }
 
         override fun onError(adErrorCode: FiveAdErrorCode) {
@@ -146,17 +183,13 @@ private constructor(
     val fiveAdConfig = LineInitializer.getFiveAdConfig(appId)
     val adLoader = LineSdkFactory.delegate.createAdLoader(context, fiveAdConfig) ?: return
     val bidData = BidData(bidResponse, watermark)
+    // See the comment in loadAd() for why width is 0.
     adLoader.loadBannerAd(
       bidData,
-      adSize.getWidthInPixels(context),
+      /* width= */ 0,
       object : AdLoader.LoadBannerAdCallback {
         override fun onLoad(fiveAdCustomLayout: FiveAdCustomLayout) {
-          adView = fiveAdCustomLayout
-          if (networkExtras != null) {
-            adView.enableSound(networkExtras.getBoolean(KEY_ENABLE_AD_SOUND, false))
-          }
-          adView.setEventListener(this@LineBannerAd)
-          mediationBannerAdCallback = mediationAdLoadCallback.onSuccess(this@LineBannerAd)
+          onBannerLoaded(createBannerContainer(fiveAdCustomLayout), fiveAdCustomLayout)
         }
 
         override fun onError(adErrorCode: FiveAdErrorCode) {
@@ -167,7 +200,7 @@ private constructor(
     )
   }
 
-  override fun getView(): View = adView
+  override fun getView(): View = bannerContainer
 
   override fun onViewError(
     fiveAdCustomLayout: FiveAdCustomLayout,

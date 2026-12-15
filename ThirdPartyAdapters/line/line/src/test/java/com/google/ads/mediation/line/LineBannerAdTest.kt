@@ -16,6 +16,7 @@ package com.google.ads.mediation.line
 
 import android.content.Context
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -62,8 +63,8 @@ class LineBannerAdTest {
   private val slotConfig = AdSlotConfig(TEST_SLOT_ID)
   private val mockFiveAdCustomLayout =
     mock<FiveAdCustomLayout> {
-      on { logicalWidth } doReturn AdSize.BANNER.width
-      on { logicalHeight } doReturn AdSize.BANNER.height
+      on { measuredWidth } doReturn AdSize.BANNER.getWidthInPixels(context)
+      on { measuredHeight } doReturn AdSize.BANNER.getHeightInPixels(context)
       on { context } doReturn context
     }
   private val bannerAdCallback = FakeMediationBannerAdCallback()
@@ -195,12 +196,7 @@ class LineBannerAdTest {
     ad?.loadAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        eq(slotConfig),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).enableSound(true)
   }
@@ -215,12 +211,7 @@ class LineBannerAdTest {
     ad?.loadAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        eq(slotConfig),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).enableSound(false)
   }
@@ -256,12 +247,7 @@ class LineBannerAdTest {
     rtbBannerAd?.loadRtbAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        any<BidData>(),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(any<BidData>(), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).setEventListener(rtbBannerAd!!)
     assertThat(mediationAdLoadCallback).hasSucceededWith(rtbBannerAd!!)
@@ -280,12 +266,7 @@ class LineBannerAdTest {
     rtbBannerAd?.loadRtbAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        any<BidData>(),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(any<BidData>(), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onError(FiveAdErrorCode.INTERNAL_ERROR)
     val expectedError =
       AdError(
@@ -328,12 +309,7 @@ class LineBannerAdTest {
     rtbBannerAd?.loadRtbAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        any<BidData>(),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(any<BidData>(), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).enableSound(true)
   }
@@ -356,12 +332,7 @@ class LineBannerAdTest {
     rtbBannerAd?.loadRtbAd(context)
 
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        any<BidData>(),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(any<BidData>(), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
     verify(mockFiveAdCustomLayout).enableSound(false)
   }
@@ -369,32 +340,104 @@ class LineBannerAdTest {
   // endregion
 
   @Test
-  fun getView_returnsCreatedBannerAd() {
+  fun getView_returnsContainerWithLoadedBannerAd() {
     loadWaterfallBannerAd()
 
     val createdAdView = lineBannerAd.view
 
-    assertThat(createdAdView).isEqualTo(mockFiveAdCustomLayout)
+    assertThat(createdAdView).isInstanceOf(LineBannerContainer::class.java)
+    assertThat((createdAdView as LineBannerContainer).getChildAt(0))
+      .isEqualTo(mockFiveAdCustomLayout)
+  }
+
+  @Test
+  fun loadAd_onLoad_checksMeasuredBannerSizeWithFindClosestSize() {
+    val fittedBanner =
+      mock<FiveAdCustomLayout> {
+        on { measuredWidth } doReturn AdSize(525, 82).getWidthInPixels(context)
+        on { measuredHeight } doReturn AdSize(525, 82).getHeightInPixels(context)
+        on { context } doReturn context
+      }
+    val adaptiveSize = AdSize(914, 82)
+    val config = createMediationBannerAdConfiguration(adSize = adaptiveSize)
+    val adaptiveBannerAd =
+      LineBannerAd.newInstance(config, mediationAdLoadCallback, mediationUtils).getOrThrow()
+    whenever(mediationUtils.findClosestSize(eq(context), eq(adaptiveSize), any())) doReturn
+      AdSize(525, 82)
+    whenever(
+        mockAdLoader.loadBannerAd(eq(slotConfig), any<Int>(), any<AdLoader.LoadBannerAdCallback>())
+      )
+      .thenAnswer { it.getArgument<AdLoader.LoadBannerAdCallback>(2).onLoad(fittedBanner) }
+
+    adaptiveBannerAd.loadAd(context)
+
+    verify(mediationUtils)
+      .findClosestSize(eq(context), eq(adaptiveSize), eq(listOf(AdSize(525, 82))))
+    assertThat(mediationAdLoadCallback).hasSucceededWith(adaptiveBannerAd)
+  }
+
+  @Test
+  fun loadAd_withAnchoredAdaptiveBanner_loadsWithZeroWidthAndWrapsBannerInContainer() {
+    val adaptiveSize = AdSize(914, 62)
+    val config = createMediationBannerAdConfiguration(adSize = adaptiveSize)
+    val adaptiveBannerAd =
+      LineBannerAd.newInstance(config, mediationAdLoadCallback, mediationUtils).getOrThrow()
+    whenever(mediationUtils.findClosestSize(eq(context), eq(adaptiveSize), any())) doReturn
+      adaptiveSize
+    whenever(
+        mockAdLoader.loadBannerAd(eq(slotConfig), any<Int>(), any<AdLoader.LoadBannerAdCallback>())
+      )
+      .thenAnswer {
+        it.getArgument<AdLoader.LoadBannerAdCallback>(2).onLoad(mockFiveAdCustomLayout)
+      }
+
+    adaptiveBannerAd.loadAd(context)
+
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), any<AdLoader.LoadBannerAdCallback>())
+    assertThat(mediationAdLoadCallback).hasSucceededWith(adaptiveBannerAd)
+    val adView = adaptiveBannerAd.view
+    assertThat(adView).isNotSameInstanceAs(mockFiveAdCustomLayout)
+    assertThat(adView).isInstanceOf(ViewGroup::class.java)
+    assertThat((adView as ViewGroup).getChildAt(0)).isSameInstanceAs(mockFiveAdCustomLayout)
+  }
+
+  @Test
+  fun loadRtbAd_withAnchoredAdaptiveBanner_loadsWithZeroWidthAndWrapsBannerInContainer() {
+    val adaptiveSize = AdSize(914, 62)
+    val config =
+      createMediationBannerAdConfiguration(adSize = adaptiveSize, bidResponse = TEST_BID_RESPONSE)
+    val rtbBannerAd =
+      LineBannerAd.newInstance(config, mediationAdLoadCallback, mediationUtils).getOrThrow()
+    whenever(
+        mockAdLoader.loadBannerAd(any<BidData>(), any<Int>(), any<AdLoader.LoadBannerAdCallback>())
+      )
+      .thenAnswer {
+        it.getArgument<AdLoader.LoadBannerAdCallback>(2).onLoad(mockFiveAdCustomLayout)
+      }
+
+    rtbBannerAd.loadRtbAd(context)
+
+    verify(mockAdLoader).loadBannerAd(any<BidData>(), eq(0), any<AdLoader.LoadBannerAdCallback>())
+    assertThat(mediationAdLoadCallback).hasSucceededWith(rtbBannerAd)
+    val adView = rtbBannerAd.view
+    assertThat(adView).isNotSameInstanceAs(mockFiveAdCustomLayout)
+    assertThat(adView).isInstanceOf(ViewGroup::class.java)
+    assertThat((adView as ViewGroup).getChildAt(0)).isSameInstanceAs(mockFiveAdCustomLayout)
   }
 
   @Test
   fun loadAd_onLoadWithUnexpectedAdSize_invokesOnFailure() {
     val differentBannerAd =
       mock<FiveAdCustomLayout> {
-        on { logicalWidth } doReturn AdSize.LARGE_BANNER.width
-        on { logicalHeight } doReturn AdSize.LARGE_BANNER.height
+        on { measuredWidth } doReturn AdSize.LARGE_BANNER.getWidthInPixels(context)
+        on { measuredHeight } doReturn AdSize.LARGE_BANNER.getHeightInPixels(context)
         on { context } doReturn context
       }
     whenever(mediationUtils.findClosestSize(eq(context), eq(AdSize.BANNER), any())) doReturn null
 
     lineBannerAd.loadAd(context)
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        eq(slotConfig),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(differentBannerAd)
 
     val expectedError =
@@ -420,12 +463,7 @@ class LineBannerAdTest {
   fun loadAd_onError_invokesOnFailure() {
     lineBannerAd.loadAd(context)
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        eq(slotConfig),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onError(FiveAdErrorCode.INTERNAL_ERROR)
 
     val expectedError =
@@ -459,12 +497,7 @@ class LineBannerAdTest {
   private fun loadWaterfallBannerAd() {
     lineBannerAd.loadAd(context)
     val callbackCaptor = argumentCaptor<AdLoader.LoadBannerAdCallback>()
-    verify(mockAdLoader)
-      .loadBannerAd(
-        eq(slotConfig),
-        eq(AdSize.BANNER.getWidthInPixels(context)),
-        callbackCaptor.capture(),
-      )
+    verify(mockAdLoader).loadBannerAd(eq(slotConfig), eq(0), callbackCaptor.capture())
     callbackCaptor.firstValue.onLoad(mockFiveAdCustomLayout)
   }
 
