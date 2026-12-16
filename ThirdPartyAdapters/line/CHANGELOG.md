@@ -1,6 +1,6 @@
 ## LINE Android Mediation Adapter Changelog
 
-#### Next Version
+#### Version 3.2.0.2 (In progress)
 
 - Fixed an issue where banner ads (such as anchored adaptive banners in landscape) could render taller than the publisher-requested ad size.
 
