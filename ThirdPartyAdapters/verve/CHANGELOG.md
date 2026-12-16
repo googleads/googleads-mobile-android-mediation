@@ -1,6 +1,6 @@
 ## Verve Android Mediation Adapter Changelog
 
-#### Next Version
+#### Version 3.10.0.1 (In progress)
 
 - The published artifacts now include Gradle Module Metadata (`.module` file).
 
