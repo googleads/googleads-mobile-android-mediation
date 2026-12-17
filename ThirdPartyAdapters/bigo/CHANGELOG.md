@@ -1,8 +1,14 @@
 ## Bigo Android Mediation Adapter Changelog
 
-#### Version 6.3.0.0 (In progress)
+#### Version 6.3.0.0
 - Fixed banner ad interaction callbacks (such as clicks) by setting the
   interaction listener after the ad loads.
+- Verified compatibility with Bigo Ads SDK 6.3.0.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Bigo Ads SDK version 6.3.0.
 
 #### Version 6.2.0.2
 - Added waterfall support for banner, interstitial, rewarded, rewarded
