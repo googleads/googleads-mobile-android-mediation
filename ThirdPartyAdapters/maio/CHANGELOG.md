@@ -1,6 +1,6 @@
 ## maio Android Mediation Adapter Changelog
 
-#### Next Version
+#### Version 2.0.10.0 (In progress)
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.
 
