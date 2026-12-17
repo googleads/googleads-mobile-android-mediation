@@ -13,7 +13,6 @@
 
 Built and tested with:
 - Google Mobile Ads SDK version 25.5.0.
-- Google Mobile Ads Next-Gen SDK version 1.6.0.
 - DT Exchange SDK version 8.5.2.
 
 #### Version 8.5.1.0

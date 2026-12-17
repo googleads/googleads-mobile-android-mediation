@@ -10,7 +10,7 @@ ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "DTExchange"
     // String property to store the version name.
-    stringVersion = "8.5.1.0"
+    stringVersion = "8.5.2.0"
     // String property to store the group id.
     stringGroupId = "com.google.ads.mediation"
     // String property to store the artifact id.
@@ -27,7 +27,7 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 33
-        versionCode 8050100
+        versionCode 8050200
         versionName stringVersion
         buildConfigField("String", "ADAPTER_VERSION", "\"${stringVersion}\"")
         multiDexEnabled true
