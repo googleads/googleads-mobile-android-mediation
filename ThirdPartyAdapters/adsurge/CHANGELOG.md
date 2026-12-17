@@ -2,6 +2,7 @@
 
 #### Next Version
 
+- The published artifacts now include Gradle Module Metadata (`.module` file).
 - Updated the initialization failure error for missing or invalid `application_id` to use `ErrorCodes.ERROR_CODE_INVALID_APP_KEY` and `ErrorCodes.COMMON_MEDIATION_ERROR_DOMAIN`.
 
 #### Version 2.0.2.0

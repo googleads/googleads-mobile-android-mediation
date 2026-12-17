@@ -1,5 +1,9 @@
 ## Meta Audience Network Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 6.22.1.0
 - Clean up native ad assets on load and mapping failure paths.
 - Override `NativeAdMapper.destroy()` for native ad lifecycle cleanup.

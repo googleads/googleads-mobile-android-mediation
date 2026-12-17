@@ -1,5 +1,9 @@
 ## PubMatic Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 5.6.0.0
 - Verified compatibility with Pubmatic SDK 5.6.0.
 

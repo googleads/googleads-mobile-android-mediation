@@ -1,5 +1,9 @@
 ## IronSource Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 9.8.0.0
 - Verified compatibility with ironSource SDK version 9.8.0.
 

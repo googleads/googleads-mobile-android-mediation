@@ -1,6 +1,7 @@
 ## Unity Ads Android Mediation Adapter Changelog
 
 #### Next Version
+- The published artifacts now include Gradle Module Metadata (`.module` file).
 - Maps `AgeRestrictedTreatment` to Unity Ads SDK privacy settings.
 - Updated initialization, load, and show failure errors to use the `com.google.ads.mediation.unity` error domain.
 
