@@ -1,10 +1,15 @@
 ## Mintegral Android Mediation Adapter Changelog
 
 #### Next Version
-
 - Updated the SDK initialization failure error to use the adapter error domain.
 
-#### Version 17.2.31.0 (In progress)
+#### Version 17.2.31.0
+- Verified compatibility with Mintegral SDK 17.2.31.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Mintegral SDK version 17.2.31.
 
 #### Version 17.2.21.0
 - Verified compatibility with Mintegral SDK 17.2.21.
