@@ -1,5 +1,9 @@
 ## BidMachine Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 4.0.0.0 (In progress)
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.

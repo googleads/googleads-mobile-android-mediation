@@ -1,6 +1,7 @@
 ## Liftoff Monetize Android Mediation Adapter Changelog
 
 #### Next Version
+- The published artifacts now include Gradle Module Metadata (`.module` file).
 - Fixed a crash (`Canvas: trying to use a recycled bitmap`) when reusing a `NativeAdView` across native ads by decoding Liftoff's local app icon drawable in the adapter instead of passing the publisher's icon `ImageView` to `NativeAd.registerViewForInteraction()`.
 
 #### Version 7.8.1.0
