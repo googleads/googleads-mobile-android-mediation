@@ -1,5 +1,9 @@
 ## myTarget Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 5.52.5.0
 - Verified compatibility with myTarget SDK version 5.52.5.
 

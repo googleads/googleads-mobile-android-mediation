@@ -1,3 +1,8 @@
+pluginManagement {
+    // Shared Gradle convention plugins for the adapters.
+    includeBuild('../build-logic')
+}
+
 include ':pangle'
 include 'adaptertestkit'
 project(":adaptertestkit").projectDir = file("../adaptertestkit")

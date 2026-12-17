@@ -1,5 +1,9 @@
 ## Pangle Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 8.5.0.2.0
 - Verified compatibility with Pangle SDK version 8.5.0.2.
 
