@@ -11,6 +11,8 @@ plugins {
 ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "Line"
+    // String property to store the third-party partner SDK version.
+    partnerSdkVersion = "3.2.0"
     // String property to store version name.
     stringVersion = "3.2.0.2"
     // String property to store group id.
@@ -144,7 +146,7 @@ dependencies {
     } else {
         implementation 'com.google.android.gms:play-services-ads:25.6.0'
     }
-    implementation 'com.linecorp.adsnetwork:fivead:3.2.0'
+    implementation "com.linecorp.adsnetwork:fivead:$partnerSdkVersion"
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'androidx.test:core:1.5.0'

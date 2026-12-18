@@ -13,6 +13,8 @@ plugins {
 ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "AppLovin"
+    // String property to store the third-party partner SDK version.
+    partnerSdkVersion = "13.7.1"
     // String property to store version name.
     stringVersion = "13.7.1.0"
     // String property to store group id.
@@ -67,7 +69,7 @@ dependencies {
     // Use "api" to declare direct dependencies to maintain continuity with how
     // pom.xml was hand-constructed before we started using AGP's release
     // software component.
-    api 'com.applovin:applovin-sdk:13.7.1'
+    api "com.applovin:applovin-sdk:$partnerSdkVersion"
     api 'androidx.annotation:annotation:1.5.0'
     api 'com.google.ads.mediation:common:1.1.0'
     // Check for a 'useNextGenGma' flag passed via command line. Used only for

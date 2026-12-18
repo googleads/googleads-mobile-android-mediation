@@ -9,6 +9,8 @@ apply plugin: 'jacoco'
 ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "maio"
+    // String property to store the third-party partner SDK version.
+    partnerSdkVersion = "2.0.10"
     // String property to store version name.
     stringVersion = "2.0.10.0"
     // String property to store group id.
@@ -129,7 +131,7 @@ dependencies {
     // unless GMA NextGen SDK upgrades its min Kotlin version.
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.0'
 
-    implementation 'com.maio:android-sdk-v2:2.0.10'
+    implementation "com.maio:android-sdk-v2:$partnerSdkVersion"
     implementation 'androidx.annotation:annotation:1.5.0'
     // Check for a 'useNextGenGma' flag to use the next generation GMA SDK.
     if (project.hasProperty('useNextGenGma')) {

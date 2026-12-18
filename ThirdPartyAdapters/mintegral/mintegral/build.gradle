@@ -9,6 +9,8 @@ apply plugin: 'maven-publish'
 ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "Mintegral"
+    // String property to store the third-party partner SDK version.
+    partnerSdkVersion = "17.2.31"
     // String property to store version name.
     stringVersion = "17.2.31.0"
     // String property to store group id.
@@ -131,7 +133,7 @@ dependencies {
         implementation 'com.google.android.gms:play-services-ads:25.5.0'
     }
     implementation 'androidx.annotation:annotation:1.5.0'
-    implementation 'com.mbridge.msdk.oversea:mbridge_android_sdk:17.2.31'
+    implementation "com.mbridge.msdk.oversea:mbridge_android_sdk:$partnerSdkVersion"
 
     // Jacoco
     testImplementation "org.jacoco:org.jacoco.core:$jacocoVersion"

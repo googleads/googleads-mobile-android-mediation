@@ -9,6 +9,8 @@ apply plugin: 'jacoco'
 ext {
     // String property to store the proper name of the mediation network adapter.
     adapterName = "InMobi"
+    // String property to store the third-party partner SDK version.
+    partnerSdkVersion = "11.6.0"
     // String property to store version name.
     stringVersion = "11.6.0.0"
     // String property to store group id.
@@ -129,7 +131,7 @@ dependencies {
     }
 
     // inMobi SDK
-    implementation 'com.inmobi.monetization:inmobi-ads-kotlin:11.6.0'
+    implementation "com.inmobi.monetization:inmobi-ads-kotlin:$partnerSdkVersion"
 
     // Jacoco
     testImplementation "org.jacoco:org.jacoco.core:$jacocoVersion"
