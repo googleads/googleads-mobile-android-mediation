@@ -1,8 +1,14 @@
 ## Moloco Android Mediation Adapter Changelog
 
-#### Version 4.15.0.0 (In progress)
+#### Version 4.15.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Added error code `104: Moloco SDK failed to initialize`.
+- Verified compatibility with Moloco SDK 4.15.0.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Moloco SDK version 4.15.0.
 
 #### Version 4.14.1.0
 - Updated how the Google Mobile Ads SDK `tagForUnderAgeOfConsent` and
