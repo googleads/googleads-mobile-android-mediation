@@ -1,8 +1,12 @@
 ## Verve Android Mediation Adapter Changelog
 
-#### Version 3.10.0.1 (In progress)
-
+#### Version 3.10.0.1
 - The published artifacts now include Gradle Module Metadata (`.module` file).
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.6.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Verve HyBid SDK version 3.10.0.
 
 #### Version 3.10.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
