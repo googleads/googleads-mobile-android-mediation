@@ -1,8 +1,12 @@
 ## LINE Android Mediation Adapter Changelog
 
-#### Version 3.2.0.2 (In progress)
-
+#### Version 3.2.0.2
 - Fixed an issue where banner ads (such as anchored adaptive banners in landscape) could render taller than the publisher-requested ad size.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.6.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- FiveAd SDK version 3.2.0.2.
 
 #### Version 3.2.0.1
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
