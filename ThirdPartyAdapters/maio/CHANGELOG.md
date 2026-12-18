@@ -1,8 +1,14 @@
 ## maio Android Mediation Adapter Changelog
 
-#### Version 2.0.10.0 (In progress)
+#### Version 2.0.10.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.
+- Verified compatibility with maio SDK version 2.0.10.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.6.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- Maio SDK version 2.0.10.0.
 
 #### Version 2.0.9.1
 - Pin the adapter's Kotlin dependency to 1.9.0 (the min Kotlin version supported
