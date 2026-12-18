@@ -19,6 +19,7 @@ import android.net.Uri
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import com.fyber.inneractive.sdk.external.InneractiveAdManager
 import com.fyber.inneractive.sdk.external.InneractiveAdSpot
 import com.fyber.inneractive.sdk.external.InneractiveAdSpotManager
@@ -26,6 +27,8 @@ import com.fyber.inneractive.sdk.external.InneractiveErrorCode
 import com.fyber.inneractive.sdk.external.MediaView
 import com.fyber.inneractive.sdk.external.NativeAdContent
 import com.fyber.inneractive.sdk.external.NativeAdEventsListener
+import com.fyber.inneractive.sdk.external.NativeAdView as DTExchangeNativeAdView
+import com.fyber.inneractive.sdk.external.PrivacyIconPosition
 import com.fyber.inneractive.sdk.external.VideoContentListener
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.mediation.MediationAdLoadCallback
@@ -34,6 +37,7 @@ import com.google.android.gms.ads.mediation.MediationNativeAdConfiguration
 import com.google.android.gms.ads.mediation.NativeAdMapper
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdAssetNames
+import com.google.android.gms.ads.nativead.NativeAdOptions
 
 class DTExchangeNativeAdMapper(
   private val adLoadCallback: MediationAdLoadCallback<NativeAdMapper, MediationNativeAdCallback>
@@ -42,6 +46,8 @@ class DTExchangeNativeAdMapper(
   private var mediationNativeAdCallback: MediationNativeAdCallback? = null
   private var nativeAdSpot: InneractiveAdSpot? = null
   private var adContent: NativeAdContent? = null
+  private var nativeAdView: DTExchangeNativeAdView? = null
+  private val wrappedChildViews = mutableListOf<WrappedChild>()
 
   fun loadAd(mediationNativeAdConfiguration: MediationNativeAdConfiguration) {
     InneractiveAdManager.setMediationName(FyberMediationAdapter.MEDIATOR_NAME)
@@ -53,6 +59,9 @@ class DTExchangeNativeAdMapper(
     nativeAdSpot =
       InneractiveAdSpotManager.get().createSpot().apply {
         val controller = FyberFactory.createNativeAdUnitController()
+        controller.setPrivacyIconPosition(
+          mapAdChoicesPlacement(mediationNativeAdConfiguration.nativeAdOptions?.adChoicesPlacement)
+        )
 
         val nativeAdVideoContentController = FyberFactory.createNativeAdVideoContentController()
         nativeAdVideoContentController.eventsListener =
@@ -122,20 +131,110 @@ class DTExchangeNativeAdMapper(
     clickableAssetViews: Map<String, View>,
     nonClickableAssetViews: Map<String, View>,
   ) {
-    containerView.tag = NativeAdContent.ViewTag.ROOT
-    adContent?.mediaView?.tag = NativeAdContent.ViewTag.MEDIA_VIEW
+    if (containerView !is ViewGroup) {
+      Log.e(TAG, "Native ad containerView must be a ViewGroup.")
+      return
+    }
+
+    unwrapNativeAdView()
+    val content = adContent ?: return
+    val dtNativeAdView =
+      if (containerView is DTExchangeNativeAdView) {
+        containerView
+      } else {
+        wrapContainerChildren(containerView)
+      }
+
+    dtNativeAdView.tag = NativeAdContent.ViewTag.ROOT
+    content.mediaView?.tag = NativeAdContent.ViewTag.MEDIA_VIEW
 
     for ((nativeAdAssetName, view) in clickableAssetViews) {
       view.tag = mapAssetNameToViewTag(nativeAdAssetName)
     }
 
-    adContent?.registerViewsForInteraction(
-      containerView as ViewGroup,
-      adContent?.mediaView,
-      null,
+    val adIcon = clickableAssetViews[NativeAdAssetNames.ASSET_ICON] as? ImageView
+    content.registerViewsForInteraction(
+      dtNativeAdView,
+      content.mediaView,
+      adIcon,
       clickableAssetViews.values,
     )
   }
+
+  override fun untrackView(view: View) {
+    super.untrackView(view)
+    unwrapNativeAdView()
+  }
+
+  private fun wrapContainerChildren(containerView: ViewGroup): DTExchangeNativeAdView {
+    val dtNativeAdView = DTExchangeNativeAdView(containerView.context)
+    val children = (0 until containerView.childCount).map { containerView.getChildAt(it) }
+    for (child in children) {
+      val originalParams = child.layoutParams
+      containerView.removeView(child)
+      // GMA's NativeAdView keeps its internal overlayFrame attached on removeView().
+      // End any active view transition so animating children detach cleanly as well.
+      if (child.parent != null) {
+        containerView.endViewTransition(child)
+      }
+      if (child.parent == null) {
+        if (originalParams != null) {
+          dtNativeAdView.addView(child, originalParams)
+        } else {
+          dtNativeAdView.addView(child)
+        }
+        wrappedChildViews.add(WrappedChild(child, originalParams))
+      }
+    }
+    val matchWidth = wrappedChildViews.any {
+      it.layoutParams?.width == ViewGroup.LayoutParams.MATCH_PARENT
+    }
+    val matchHeight = wrappedChildViews.any {
+      it.layoutParams?.height == ViewGroup.LayoutParams.MATCH_PARENT
+    }
+    containerView.addView(
+      dtNativeAdView,
+      ViewGroup.LayoutParams(
+        if (matchWidth) ViewGroup.LayoutParams.MATCH_PARENT
+        else ViewGroup.LayoutParams.WRAP_CONTENT,
+        if (matchHeight) ViewGroup.LayoutParams.MATCH_PARENT
+        else ViewGroup.LayoutParams.WRAP_CONTENT,
+      ),
+    )
+    nativeAdView = dtNativeAdView
+    return dtNativeAdView
+  }
+
+  private fun unwrapNativeAdView() {
+    val dtNativeAdView = nativeAdView ?: return
+    nativeAdView = null
+    val parent = dtNativeAdView.parent as? ViewGroup
+    val childrenToRestore = wrappedChildViews.toList()
+    wrappedChildViews.clear()
+    parent?.removeView(dtNativeAdView)
+    for (wrappedChild in childrenToRestore) {
+      val child = wrappedChild.view
+      if (child.parent !== dtNativeAdView) continue
+      dtNativeAdView.removeView(child)
+      if (parent != null) {
+        val originalParams = wrappedChild.layoutParams
+        if (originalParams != null) {
+          parent.addView(child, originalParams)
+        } else {
+          parent.addView(child)
+        }
+      }
+    }
+  }
+
+  private fun mapAdChoicesPlacement(adChoicesPlacement: Int?): PrivacyIconPosition =
+    when (adChoicesPlacement) {
+      NativeAdOptions.ADCHOICES_TOP_LEFT -> PrivacyIconPosition.TOP_LEFT
+      NativeAdOptions.ADCHOICES_TOP_RIGHT -> PrivacyIconPosition.TOP_RIGHT
+      NativeAdOptions.ADCHOICES_BOTTOM_LEFT -> PrivacyIconPosition.BOTTOM_LEFT
+      NativeAdOptions.ADCHOICES_BOTTOM_RIGHT -> PrivacyIconPosition.BOTTOM_RIGHT
+      else -> PrivacyIconPosition.BOTTOM_LEFT
+    }
 
   private fun mapAssetNameToViewTag(nativeAdAssetName: String): String {
     return when (nativeAdAssetName) {
@@ -178,6 +277,7 @@ class DTExchangeNativeAdMapper(
 
   override fun destroy() {
     super.destroy()
+    unwrapNativeAdView()
     nativeAdSpot?.destroy()
     nativeAdSpot = null
     adContent = null
@@ -193,6 +293,8 @@ class DTExchangeNativeAdMapper(
 
     override fun getScale() = 1.0
   }
+
+  private data class WrappedChild(val view: View, val layoutParams: ViewGroup.LayoutParams?)
 
   private companion object {
     private const val TAG = "DTExchangeNativeAdMapper"

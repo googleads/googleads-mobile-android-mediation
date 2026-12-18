@@ -17,7 +17,10 @@ package com.google.ads.mediation.fyber
 import android.content.Context
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fyber.inneractive.sdk.external.InneractiveAdSpot
@@ -29,6 +32,8 @@ import com.fyber.inneractive.sdk.external.MediaView
 import com.fyber.inneractive.sdk.external.NativeAdContent
 import com.fyber.inneractive.sdk.external.NativeAdUnitController
 import com.fyber.inneractive.sdk.external.NativeAdVideoContentController
+import com.fyber.inneractive.sdk.external.NativeAdView as DTExchangeNativeAdView
+import com.fyber.inneractive.sdk.external.PrivacyIconPosition
 import com.fyber.inneractive.sdk.external.VideoContentListener
 import com.google.ads.mediation.adaptertestkit.AdapterTestKitConstants.TEST_BID_RESPONSE
 import com.google.ads.mediation.adaptertestkit.FakeMediationAdLoadCallback
@@ -39,6 +44,7 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.mediation.MediationNativeAdCallback
 import com.google.android.gms.ads.mediation.NativeAdMapper
 import com.google.android.gms.ads.nativead.NativeAdAssetNames
+import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.common.truth.Truth.assertThat
 import kotlin.use
 import org.junit.After
@@ -318,13 +324,31 @@ class DTExchangeNativeAdMapperTest {
   }
 
   @Test
-  fun trackViews_setsRootAndMediaTagsAndMapsClickableAssetTags() {
+  fun trackViews_wrapsContainerChildrenAndMapsClickableAssetTags() {
     val mockMediaView = MediaView(context)
     val mockContentWithMediaView =
       mock<NativeAdContent> {
         on { appIcon } doReturn Uri.parse("https://www.TestURL.com")
         on { mediaView } doReturn mockMediaView
       }
+    val containerView = FrameLayout(context)
+    val ctaView = View(context)
+    val headlineView = View(context)
+    val bodyView = View(context)
+    val iconView = ImageView(context)
+    val starRatingView = View(context)
+    val unmappedView = View(context)
+    containerView.addView(headlineView)
+    containerView.addView(ctaView)
+    val clickableAssetViews =
+      mapOf(
+        NativeAdAssetNames.ASSET_CALL_TO_ACTION to ctaView,
+        NativeAdAssetNames.ASSET_HEADLINE to headlineView,
+        NativeAdAssetNames.ASSET_BODY to bodyView,
+        NativeAdAssetNames.ASSET_ICON to iconView,
+        NativeAdAssetNames.ASSET_STAR_RATING to starRatingView,
+        "unmapped_asset" to unmappedView,
+      )
     mockStatic(InneractiveAdSpotManager::class.java).use {
       val mockAdViewController = mock<InneractiveAdViewUnitController>()
       val mockAdSpot =
@@ -343,26 +367,21 @@ class DTExchangeNativeAdMapperTest {
         mockContentWithMediaView,
       )
 
-      val containerView = FrameLayout(context)
-      val ctaView = View(context)
-      val headlineView = View(context)
-      val bodyView = View(context)
-      val iconView = View(context)
-      val starRatingView = View(context)
-      val unmappedView = View(context)
-      val clickableAssetViews =
-        mapOf(
-          NativeAdAssetNames.ASSET_CALL_TO_ACTION to ctaView,
-          NativeAdAssetNames.ASSET_HEADLINE to headlineView,
-          NativeAdAssetNames.ASSET_BODY to bodyView,
-          NativeAdAssetNames.ASSET_ICON to iconView,
-          NativeAdAssetNames.ASSET_STAR_RATING to starRatingView,
-          "unmapped_asset" to unmappedView,
-        )
-
       dtExchangeNativeAdMapper.trackViews(containerView, clickableAssetViews, emptyMap())
 
-      assertThat(containerView.tag).isEqualTo(NativeAdContent.ViewTag.ROOT)
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContentWithMediaView)
+        .registerViewsForInteraction(
+          nativeAdViewCaptor.capture(),
+          eq(mockMediaView),
+          eq(iconView),
+          eq(clickableAssetViews.values),
+        )
+      val registeredView = nativeAdViewCaptor.firstValue
+      assertThat(registeredView.parent).isSameInstanceAs(containerView)
+      assertThat(headlineView.parent).isSameInstanceAs(registeredView)
+      assertThat(ctaView.parent).isSameInstanceAs(registeredView)
+      assertThat(registeredView.tag).isEqualTo(NativeAdContent.ViewTag.ROOT)
       assertThat(mockMediaView.tag).isEqualTo(NativeAdContent.ViewTag.MEDIA_VIEW)
       assertThat(ctaView.tag).isEqualTo(NativeAdContent.ViewTag.CTA)
       assertThat(headlineView.tag).isEqualTo(NativeAdContent.ViewTag.AD_TITLE)
@@ -370,13 +389,290 @@ class DTExchangeNativeAdMapperTest {
       assertThat(iconView.tag).isEqualTo(NativeAdContent.ViewTag.AD_ICON)
       assertThat(starRatingView.tag).isEqualTo(NativeAdContent.ViewTag.RATING)
       assertThat(unmappedView.tag).isEqualTo(NativeAdContent.ViewTag.OTHER)
-      verify(mockContentWithMediaView)
-        .registerViewsForInteraction(
-          eq(containerView),
-          eq(mockMediaView),
-          isNull(),
-          eq(clickableAssetViews.values),
-        )
+    }
+  }
+
+  @Test
+  fun trackViews_withProtectedOverlayView_skipsOverlayAndWrapsPublisherChildren() {
+    val overlayView = View(context)
+    val publisherChild = View(context)
+    val containerView =
+      object : FrameLayout(context) {
+        override fun removeView(view: View?) {
+          if (view === overlayView) {
+            return
+          }
+          super.removeView(view)
+        }
+      }
+    containerView.addView(publisherChild)
+    containerView.addView(overlayView)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContent)
+        .registerViewsForInteraction(nativeAdViewCaptor.capture(), isNull(), isNull(), any())
+      val registeredView = nativeAdViewCaptor.firstValue
+      assertThat(overlayView.parent).isSameInstanceAs(containerView)
+      assertThat(publisherChild.parent).isSameInstanceAs(registeredView)
+      assertThat(registeredView.parent).isSameInstanceAs(containerView)
+    }
+  }
+
+  @Test
+  fun trackViews_withNonImageViewIconAsset_passesNullAsAdIcon() {
+    val containerView = FrameLayout(context)
+    val nonImageIconView = View(context)
+    val clickableAssetViews = mapOf(NativeAdAssetNames.ASSET_ICON to nonImageIconView)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, clickableAssetViews, emptyMap())
+
+      verify(mockContent)
+        .registerViewsForInteraction(any(), isNull(), isNull(), eq(clickableAssetViews.values))
+    }
+  }
+
+  @Test
+  fun trackViews_withOverlayAndMatchParentWrapContentChild_sizesWrapperFromMovedChildren() {
+    val overlayView = View(context)
+    val publisherChild = View(context)
+    val containerView =
+      object : FrameLayout(context) {
+        override fun removeView(view: View?) {
+          if (view === overlayView) {
+            return
+          }
+          super.removeView(view)
+        }
+      }
+    containerView.addView(
+      overlayView,
+      FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    containerView.addView(
+      publisherChild,
+      FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+      ),
+    )
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContent)
+        .registerViewsForInteraction(nativeAdViewCaptor.capture(), isNull(), isNull(), any())
+      val wrapper = nativeAdViewCaptor.firstValue
+      assertThat(overlayView.parent).isSameInstanceAs(containerView)
+      assertThat(wrapper.layoutParams.width).isEqualTo(ViewGroup.LayoutParams.MATCH_PARENT)
+      assertThat(wrapper.layoutParams.height).isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+  }
+
+  @Test
+  fun trackViews_withWrapContentChildren_sizesWrapperAsWrapContent() {
+    val containerView = FrameLayout(context)
+    containerView.addView(
+      View(context),
+      FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+      ),
+    )
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContent)
+        .registerViewsForInteraction(nativeAdViewCaptor.capture(), isNull(), isNull(), any())
+      val wrapper = nativeAdViewCaptor.firstValue
+      assertThat(wrapper.layoutParams.width).isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+      assertThat(wrapper.layoutParams.height).isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+  }
+
+  @Test
+  fun trackViews_withAnimatingChild_endsViewTransitionAndWrapsChild() {
+    val overlayView = View(context)
+    val animatingChild = View(context)
+    val containerView =
+      object : FrameLayout(context) {
+        override fun removeView(view: View?) {
+          if (view === overlayView || view === animatingChild) {
+            return
+          }
+          super.removeView(view)
+        }
+
+        override fun endViewTransition(view: View?) {
+          super.endViewTransition(view)
+          if (view === animatingChild) {
+            super.removeView(view)
+          }
+        }
+      }
+    containerView.addView(overlayView)
+    containerView.addView(animatingChild)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContent)
+        .registerViewsForInteraction(nativeAdViewCaptor.capture(), isNull(), isNull(), any())
+      val wrapper = nativeAdViewCaptor.firstValue
+      assertThat(overlayView.parent).isSameInstanceAs(containerView)
+      assertThat(animatingChild.parent).isSameInstanceAs(wrapper)
+    }
+  }
+
+  @Test
+  fun untrackView_restoresOriginalChildrenAndLayoutParamsAndDiscardsSdkInjectedViews() {
+    val containerView = LinearLayout(context)
+    val publisherChild = View(context)
+    val originalParams = LinearLayout.LayoutParams(100, 50, 2f)
+    val sdkInjectedView = View(context)
+    containerView.addView(publisherChild, originalParams)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+      val nativeAdViewCaptor = argumentCaptor<DTExchangeNativeAdView>()
+      verify(mockContent)
+        .registerViewsForInteraction(nativeAdViewCaptor.capture(), isNull(), isNull(), any())
+      val registeredView = nativeAdViewCaptor.firstValue
+      registeredView.addView(sdkInjectedView)
+
+      dtExchangeNativeAdMapper.untrackView(containerView)
+
+      assertThat(containerView.childCount).isEqualTo(1)
+      assertThat(containerView.getChildAt(0)).isSameInstanceAs(publisherChild)
+      assertThat(publisherChild.layoutParams).isSameInstanceAs(originalParams)
+      assertThat((publisherChild.layoutParams as LinearLayout.LayoutParams).weight).isEqualTo(2f)
+      assertThat(registeredView.parent).isNull()
+      assertThat(sdkInjectedView.parent).isSameInstanceAs(registeredView)
+    }
+  }
+
+  @Test
+  fun trackViews_whenAdContentIsNull_doesNotWrapContainerView() {
+    val containerView = FrameLayout(context)
+    val publisherChild = View(context)
+    containerView.addView(publisherChild)
+
+    dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+    assertThat(containerView.childCount).isEqualTo(1)
+    assertThat(containerView.getChildAt(0)).isSameInstanceAs(publisherChild)
+    assertThat(publisherChild.parent).isSameInstanceAs(containerView)
+  }
+
+  @Test
+  fun trackViews_withDTExchangeNativeAdViewContainer_registersContainerDirectly() {
+    val containerView = DTExchangeNativeAdView(context)
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdViewController = mock<InneractiveAdViewUnitController>()
+      val mockAdSpot =
+        mock<InneractiveAdSpot> {
+          on { isReady } doReturn true
+          on { selectedUnitController } doReturn mockAdViewController
+        }
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val requestListenerCaptor = argumentCaptor<InneractiveAdSpot.NativeAdRequestListener>()
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+      verify(mockAdSpot).setRequestListener(requestListenerCaptor.capture())
+      requestListenerCaptor.firstValue.onInneractiveSuccessfulNativeAdRequest(mock(), mockContent)
+
+      dtExchangeNativeAdMapper.trackViews(containerView, emptyMap(), emptyMap())
+
+      verify(mockContent).registerViewsForInteraction(eq(containerView), isNull(), isNull(), any())
+      assertThat(containerView.tag).isEqualTo(NativeAdContent.ViewTag.ROOT)
     }
   }
 
@@ -491,6 +787,93 @@ class DTExchangeNativeAdMapperTest {
       dtExchangeNativeAdMapper.destroy()
 
       verify(mockAdSpot).destroy()
+    }
+  }
+
+  @Test
+  fun loadAd_withTopLeftAdChoicesPlacement_setsTopLeftPrivacyIconPosition() {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot = mock<InneractiveAdSpot>()
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val nativeAdOptions =
+        NativeAdOptions.Builder().setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_LEFT).build()
+      whenever(adConfiguration.nativeAdOptions) doReturn nativeAdOptions
+
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+
+      verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.TOP_LEFT)
+    }
+  }
+
+  @Test
+  fun loadAd_withTopRightAdChoicesPlacement_setsTopRightPrivacyIconPosition() {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot = mock<InneractiveAdSpot>()
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val nativeAdOptions =
+        NativeAdOptions.Builder().setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT).build()
+      whenever(adConfiguration.nativeAdOptions) doReturn nativeAdOptions
+
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+
+      verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.TOP_RIGHT)
+    }
+  }
+
+  @Test
+  fun loadAd_withBottomLeftAdChoicesPlacement_setsBottomLeftPrivacyIconPosition() {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot = mock<InneractiveAdSpot>()
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val nativeAdOptions =
+        NativeAdOptions.Builder()
+          .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_BOTTOM_LEFT)
+          .build()
+      whenever(adConfiguration.nativeAdOptions) doReturn nativeAdOptions
+
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+
+      verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.BOTTOM_LEFT)
+    }
+  }
+
+  @Test
+  fun loadAd_withBottomRightAdChoicesPlacement_setsBottomRightPrivacyIconPosition() {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot = mock<InneractiveAdSpot>()
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      val nativeAdOptions =
+        NativeAdOptions.Builder()
+          .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_BOTTOM_RIGHT)
+          .build()
+      whenever(adConfiguration.nativeAdOptions) doReturn nativeAdOptions
+
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+
+      verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.BOTTOM_RIGHT)
+    }
+  }
+
+  @Test
+  fun loadAd_withNullNativeAdOptions_defaultsToBottomLeftPrivacyIconPosition() {
+    mockStatic(InneractiveAdSpotManager::class.java).use {
+      val mockAdSpot = mock<InneractiveAdSpot>()
+      val mockInneractiveAdSpotManager =
+        mock<InneractiveAdSpotManager> { on { createSpot() } doReturn mockAdSpot }
+      whenever(InneractiveAdSpotManager.get()) doReturn mockInneractiveAdSpotManager
+      doReturn(null).whenever(adConfiguration).nativeAdOptions
+
+      dtExchangeNativeAdMapper.loadAd(adConfiguration)
+
+      verify(mockNativeAdController).setPrivacyIconPosition(PrivacyIconPosition.BOTTOM_LEFT)
     }
   }
 }

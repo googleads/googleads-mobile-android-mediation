@@ -1,5 +1,19 @@
 ## DT Exchange Android Mediation Adapter Changelog
 
+#### Version 8.5.2.0 (In progress)
+- Updated `DTExchangeNativeAdMapper` to wrap publisher native ad views in DT
+  Exchange's `NativeAdView` (sized from the moved publisher children) for
+  `NativeAdContent.registerViewsForInteraction` and restore them in
+  `untrackView()` and `destroy()`.
+- Passed the native ad's icon `ImageView` (`ASSET_ICON`) to
+  `NativeAdContent.registerViewsForInteraction` so icon ads place the DT
+  Exchange privacy icon on the app icon's corner.
+- Mapped `NativeAdOptions.adChoicesPlacement` to DT Exchange's
+  `NativeAdUnitController.setPrivacyIconPosition()` (defaulting to
+  `BOTTOM_LEFT` when no native ad options are present).
+- Switched release builds to `proguard-android-optimize.txt` and updated
+  `compileSdk` to 36 as required by DT Exchange SDK 8.5.2.
+
 #### Version 8.5.1.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Added missing `InneractiveAdSpot.destroy()` calls on ad dismissal, errors, and
