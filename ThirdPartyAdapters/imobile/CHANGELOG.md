@@ -1,9 +1,14 @@
 ## i-mobile Android Mediation Adapter Changelog
 
-#### Version 2.3.2.6 (In progress)
+#### Version 2.3.2.6
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.
 - Fixed an issue where interstitial ad load and presentation callbacks were not forwarded because an empty listener was registered with the i-mobile SDK.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.6.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- IMobile SDK version 2.3.2.
 
 #### Version 2.3.2.5
 - Pin the adapter's Kotlin dependency to 1.9.0 (the min Kotlin version supported
