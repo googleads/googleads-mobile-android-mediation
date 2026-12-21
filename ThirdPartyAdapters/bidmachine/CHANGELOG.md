@@ -1,6 +1,6 @@
 ## BidMachine Android Mediation Adapter Changelog
 
-#### Version 4.0.0.0 (In progress)
+#### Version 4.0.0.0
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.
 - Updated non-standard banner sizes to use adaptive banners instead of the closest
@@ -9,6 +9,12 @@
 - Added error code `108` (`ERROR_CODE_SDK_NOT_INITIALIZED`), updated error code
   `101` (`ERROR_CODE_NO_SUPPORTED_SIGNAL_CONFIGURATIONS`), and removed error
   codes `100`, `102`, `103`, `104`, and `106`.
+- Verified compatibility with BidMachine SDK version 4.0.0.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- BidMachine SDK version 4.0.0.
 
 #### Version 3.8.0.1
 - Pin the adapter's Kotlin dependency to 1.9.0 (the min Kotlin version supported
