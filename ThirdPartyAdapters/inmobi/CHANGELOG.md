@@ -3,6 +3,7 @@
 #### Next Version
 - Fixed a crash in `InMobiInitializer` when SDK initialization fails while another init request
   updates the listener list.
+- Failed signal collection when the InMobi SDK is not initialized.
 
 #### Version 11.6.0.0
 - Removed legacy consumer ProGuard rules from the adapter.

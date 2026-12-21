@@ -13,6 +13,7 @@
 // limitations under the License.
 package com.google.ads.mediation.inmobi;
 
+import static com.google.ads.mediation.inmobi.InMobiConstants.ERROR_INMOBI_NOT_INITIALIZED;
 import static com.google.ads.mediation.inmobi.InMobiConstants.ERROR_INVALID_SERVER_PARAMETERS;
 
 import android.content.Context;
@@ -215,6 +216,14 @@ public class InMobiMediationAdapter extends RtbAdapter {
   @Override
   public void collectSignals(
       @NonNull RtbSignalData rtbSignalData, @NonNull SignalCallbacks signalCallbacks) {
+    if (!inMobiSdkWrapper.isSDKInitialized()) {
+      AdError error =
+          InMobiConstants.createAdapterError(
+              ERROR_INMOBI_NOT_INITIALIZED, "InMobi SDK is not initialized.");
+      signalCallbacks.onFailure(error);
+      return;
+    }
+
     InMobiExtras inMobiExtras =
         InMobiExtrasBuilder.build(
             rtbSignalData.getContext(),
