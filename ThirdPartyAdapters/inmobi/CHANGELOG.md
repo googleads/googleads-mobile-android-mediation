@@ -1,5 +1,9 @@
 ## InMobi Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 11.6.0.0
 - Removed legacy consumer ProGuard rules from the adapter.
 - Verified compatibility with InMobi Kotlin SDK version 11.6.0.

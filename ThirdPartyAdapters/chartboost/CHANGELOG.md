@@ -1,6 +1,7 @@
 ## Chartboost Android Mediation Adapter Changelog
 
 #### Next Version
+- The published artifacts now include Gradle Module Metadata (`.module` file).
 - Updated the adapter to use the `InitializationCompleteCallback.onInitializationFailed(AdError)` API.
 - Updated the minimum required Android API level to 24.
 

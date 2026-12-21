@@ -1,6 +1,7 @@
 ## Mintegral Android Mediation Adapter Changelog
 
 #### Next Version
+- The published artifacts now include Gradle Module Metadata (`.module` file).
 - Updated the SDK initialization failure error to use the adapter error domain.
 
 #### Version 17.2.31.0

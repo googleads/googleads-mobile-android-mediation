@@ -1,5 +1,9 @@
 ## DT Exchange Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 8.5.2.0 (In progress)
 - Updated `DTExchangeNativeAdMapper` to wrap publisher native ad views in DT
   Exchange's `NativeAdView` (sized from the moved publisher children) for

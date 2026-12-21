@@ -1,5 +1,9 @@
 ## LINE Android Mediation Adapter Changelog
 
+#### Next version
+
+- The published artifacts now include Gradle Module Metadata (`.module` file).
+
 #### Version 3.2.0.2
 - Fixed an issue where banner ads (such as anchored adaptive banners in landscape) could render taller than the publisher-requested ad size.
 
