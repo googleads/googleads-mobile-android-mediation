@@ -58,9 +58,10 @@ public class InMobiInitializer implements SdkInitializationListener {
    */
   public static final int INITIALIZED = 2;
 
+  /** Visible to both the adapter thread and the SDK callback thread. */
   @VisibleForTesting
   @InitializationStatus
-  int initializationStatus;
+  volatile int initializationStatus;
 
   /** Pending listeners. Iteration uses a snapshot, so a concurrent add does not throw. */
   @VisibleForTesting
