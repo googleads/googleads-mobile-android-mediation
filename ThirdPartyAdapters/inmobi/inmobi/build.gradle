@@ -16,7 +16,7 @@ ext {
     // String property to store the third-party partner SDK version.
     partnerSdkVersion = "11.6.0"
     // String property to store version name.
-    stringVersion = "11.6.0.0"
+    stringVersion = "11.6.0.1"
     // String property to store group id.
     stringGroupId = "com.google.ads.mediation"
     // Jacoco version to generate code coverage data
@@ -30,7 +30,7 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 33
-        versionCode 11060000
+        versionCode 11060001
         versionName stringVersion
         buildConfigField('String', 'ADAPTER_VERSION', "\"${stringVersion}\"")
         multiDexEnabled true
