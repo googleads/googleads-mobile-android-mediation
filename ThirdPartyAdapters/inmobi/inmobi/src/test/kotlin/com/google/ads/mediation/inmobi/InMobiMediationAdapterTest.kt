@@ -45,6 +45,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -279,11 +280,27 @@ class InMobiMediationAdapterTest {
   @Test
   fun collectSignals_invokesOnSuccessCallbackWithBiddingToken() {
     val biddingToken = "inMobiToken"
+    whenever(inMobiSdkWrapper.isSDKInitialized).thenReturn(true)
     whenever(inMobiSdkWrapper.getToken(any(), any())).thenReturn(biddingToken)
 
     adapter.collectSignals(rtbSignalData, signalCallbacks)
 
     assertThat(signalCallbacks).hasSucceededWith(biddingToken)
+  }
+
+  @Test
+  fun collectSignals_ifInMobiSdkNotInitialized_invokesOnFailureCallback() {
+    whenever(inMobiSdkWrapper.isSDKInitialized).thenReturn(false)
+    val adError =
+      InMobiConstants.createAdapterError(
+        InMobiConstants.ERROR_INMOBI_NOT_INITIALIZED,
+        "InMobi SDK is not initialized.",
+      )
+
+    adapter.collectSignals(rtbSignalData, signalCallbacks)
+
+    assertThat(signalCallbacks).hasFailedWith(adError)
+    verify(inMobiSdkWrapper, never()).getToken(any(), any())
   }
 
   @Test

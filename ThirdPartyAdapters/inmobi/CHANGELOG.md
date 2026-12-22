@@ -1,8 +1,15 @@
 ## InMobi Android Mediation Adapter Changelog
 
-#### Next version
-
+#### Version 11.6.0.1
 - The published artifacts now include Gradle Module Metadata (`.module` file).
+- Fixed a crash in `InMobiInitializer` when SDK initialization fails while another init request
+  updates the listener list.
+- Updated `collectSignals` to report an error when the InMobi SDK is not initialized.
+
+Built and tested with:
+- Google Mobile Ads SDK version 25.5.0.
+- Google Mobile Ads Next-Gen SDK version 1.7.0.
+- InMobi Kotlin SDK version 11.6.0.
 
 #### Version 11.6.0.0
 - Removed legacy consumer ProGuard rules from the adapter.
